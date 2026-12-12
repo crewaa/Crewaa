@@ -1,14 +1,16 @@
 import time
 import uuid
 
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 
+from app.common.dependencies import get_current_user
 from app.core.config import settings
 from app.core.database import AsyncSessionLocal
 from app.core.logging import logger
 from app.core.observability import capture, init_error_tracking, note_request
+from app.modules.users.models import User
 from app.modules.scraping.service import reap_stalled_jobs
 from app.modules.auth.router import router as auth_router
 from app.modules.health.router import router as health_router
@@ -157,11 +159,13 @@ app.include_router(eval_router)
 
 
 @app.get("/proxy/image")
-async def proxy_image(url: str):
+async def proxy_image(
+    url: str,
+    current_user: User = Depends(get_current_user),
+):
     if not (url.startswith("http://") or url.startswith("https://")):
         return Response(status_code=400)
     import httpx
-    from fastapi.responses import Response as RawResponse
     async with httpx.AsyncClient() as client:
         try:
             resp = await client.get(url, headers={
@@ -169,8 +173,8 @@ async def proxy_image(url: str):
                 "Accept": "image/*",
             })
             if resp.status_code != 200:
-                return RawResponse(status_code=resp.status_code)
-            return RawResponse(
+                return Response(status_code=resp.status_code)
+            return Response(
                 content=resp.content,
                 media_type=resp.headers.get("content-type", "image/jpeg"),
                 headers={
@@ -180,5 +184,5 @@ async def proxy_image(url: str):
                 },
             )
         except Exception:
-            return RawResponse(status_code=502)
+            return Response(status_code=502)
 

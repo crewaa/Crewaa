@@ -116,6 +116,36 @@ def _before_send(event: dict, _hint: dict) -> dict:
         return None
 
 
+def _privacy_options() -> dict[str, Any]:
+    """
+    Return SDK-version-appropriate kwargs disabling frame locals and PII.
+
+    sentry-sdk 3.0 replaced `include_local_variables` and `send_default_pii`
+    with `data_collection`. Checking `DEFAULT_OPTIONS` keeps both 2.x and 3.x
+    SDKs working without leaking frame locals or PII.
+    """
+    from sentry_sdk.consts import DEFAULT_OPTIONS
+
+    if "data_collection" in DEFAULT_OPTIONS:
+        return {
+            "data_collection": {
+                "user_info": False,
+                "cookies": {"mode": "off"},
+                "http_headers": {"request": {"mode": "off"}},
+                "http_bodies": [],
+                "url_query_params": {"mode": "off"},
+                "database_query_data": False,
+                "stack_frame_variables": False,
+                "gen_ai": {"inputs": False, "outputs": False},
+            }
+        }
+
+    return {
+        "include_local_variables": False,
+        "send_default_pii": False,
+    }
+
+
 def init_error_tracking() -> bool:
     """
     Start error tracking if a DSN is configured.
@@ -139,9 +169,8 @@ def init_error_tracking() -> bool:
         dsn=dsn,
         environment=settings.sentry_environment or settings.env,
         release=settings.sentry_release or None,
-        # See the module docstring. These two lines are the point of this file.
-        include_local_variables=False,
-        send_default_pii=False,
+        # See the module docstring. Disabling frame locals and PII is the point of this file.
+        **_privacy_options(),
         before_send=_before_send,
         # Performance tracing is billed separately and off by default; turn it
         # on deliberately rather than discovering it on an invoice.

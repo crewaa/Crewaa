@@ -31,7 +31,7 @@ dependencies = [
   "loguru",
 
   # Error tracking (inert unless SENTRY_DSN is set)
-  "sentry-sdk[fastapi]",
+  "sentry-sdk[fastapi]>=2,<4",
   "python-dateutil",
 
   # AI Engine

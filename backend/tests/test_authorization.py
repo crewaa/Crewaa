@@ -259,3 +259,29 @@ async def test_brand_profile_is_scoped_to_the_caller(client, session_factory):
 async def test_brand_cannot_access_creator_profile_endpoint(client, session_factory):
     brand = await make_user(session_factory, "brandx@example.com", "BRAND")
     assert (await client.get("/users/creator-profile", headers=auth_header(brand))).status_code == 403
+
+
+async def test_proxy_image_requires_authentication(client):
+    res = await client.get("/proxy/image?url=https://example.com/pic.jpg")
+    assert res.status_code == 401
+
+
+async def test_eval_endpoints_require_auth_and_admin_for_ops(client, session_factory):
+    brand = await make_user(session_factory, "eval-brand@example.com", "BRAND")
+    admin = await make_user(session_factory, "eval-admin@example.com", "ADMIN")
+
+    # Unauthenticated callers are rejected across all four eval routes.
+    assert (await client.get("/ai/evals/dashboard")).status_code == 401
+    assert (await client.post("/ai/evals/run-replay")).status_code == 401
+    assert (await client.get("/ai/evals/incidents/missing/regression-code")).status_code == 401
+    assert (await client.post("/ai/evals/feedback", json={})).status_code == 401
+
+    # Operational eval routes reject non-admins with 403.
+    assert (await client.get("/ai/evals/dashboard", headers=auth_header(brand))).status_code == 403
+    assert (await client.post("/ai/evals/run-replay", headers=auth_header(brand))).status_code == 403
+    assert (
+        await client.get("/ai/evals/incidents/missing/regression-code", headers=auth_header(brand))
+    ).status_code == 403
+
+    # Admins can access the dashboard.
+    assert (await client.get("/ai/evals/dashboard", headers=auth_header(admin))).status_code == 200

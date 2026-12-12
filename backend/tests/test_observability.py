@@ -189,23 +189,34 @@ async def error_client(session_factory):
 @pytest.fixture
 def captured_events(monkeypatch):
     """
-    A live Sentry client whose transport is a list rather than the network.
+    A live Sentry client whose transport records events in memory instead of
+    sending them over the network.
 
     This exercises the real SDK — real init, real integrations, real
     `before_send` — without an account and without leaving the process.
     """
     import sentry_sdk
+    from sentry_sdk.transport import Transport
 
     events: list[dict] = []
+
+    class _ListTransport(Transport):
+        def capture_envelope(self, envelope):
+            for item in envelope:
+                if item.type == "event" and isinstance(getattr(item.payload, "json", None), dict):
+                    events.append(item.payload.json)
+
+        def capture_event(self, event):  # pragma: no cover - sentry-sdk <2 compat
+            events.append(event)
+
     monkeypatch.setattr(
         settings, "sentry_dsn", "https://public@o0.ingest.sentry.io/1"
     )
     sentry_sdk.init(
         dsn="https://public@o0.ingest.sentry.io/1",
-        include_local_variables=False,
-        send_default_pii=False,
+        **observability._privacy_options(),
         before_send=observability._before_send,
-        transport=events.append,
+        transport=_ListTransport(),
     )
     yield events
     sentry_sdk.init(dsn="")

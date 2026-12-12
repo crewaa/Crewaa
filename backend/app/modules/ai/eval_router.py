@@ -12,8 +12,11 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
+
+from app.common.dependencies import get_current_user, require_roles
+from app.modules.users.models import User
 
 from evals import cases as case_module
 from evals.calibration import compute_cohens_kappa, interpret_kappa
@@ -44,7 +47,9 @@ class FeedbackSubmission(BaseModel):
 
 
 @eval_router.get("/dashboard")
-def get_evaluation_dashboard() -> dict[str, Any]:
+def get_evaluation_dashboard(
+    admin: User = require_roles("ADMIN"),
+) -> dict[str, Any]:
     """
     Returns an aggregated reliability report:
     - Active golden cases in suite
@@ -93,7 +98,10 @@ def get_evaluation_dashboard() -> dict[str, Any]:
 
 
 @eval_router.post("/feedback", status_code=status.HTTP_201_CREATED)
-def report_evaluation_feedback(submission: FeedbackSubmission) -> dict[str, Any]:
+def report_evaluation_feedback(
+    submission: FeedbackSubmission,
+    current_user: User = Depends(get_current_user),
+) -> dict[str, Any]:
     """
     Captures an anomalous or rejected AI recommendation directly from production,
     logs it into the failure telemetry store, and returns the incident record.
@@ -115,7 +123,10 @@ def report_evaluation_feedback(submission: FeedbackSubmission) -> dict[str, Any]
 
 
 @eval_router.get("/incidents/{incident_id}/regression-code")
-def get_regression_case_code(incident_id: str) -> dict[str, str]:
+def get_regression_case_code(
+    incident_id: str,
+    admin: User = require_roles("ADMIN"),
+) -> dict[str, str]:
     """
     Generates ready-to-merge Python code for `evals/cases.py`
     from a captured production incident.
@@ -128,7 +139,9 @@ def get_regression_case_code(incident_id: str) -> dict[str, str]:
 
 
 @eval_router.post("/run-replay")
-def trigger_replay_eval() -> dict[str, Any]:
+def trigger_replay_eval(
+    admin: User = require_roles("ADMIN"),
+) -> dict[str, Any]:
     """
     Triggers an immediate offline replay evaluation run and returns
     granular results for all golden cases.
