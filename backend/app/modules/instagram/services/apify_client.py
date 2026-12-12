@@ -52,6 +52,34 @@ def _dataset_id(run: Any) -> str:
     return dataset_id
 
 
+def _validate_item(item: dict, username: str) -> dict:
+    """
+    Raise a typed error when Apify returns a dataset error sentinel instead
+    of profile data. Without this, the mapper persists an empty 0-follower
+    profile and marks the scrape job as succeeded.
+    """
+    error_code = item.get("error")
+    request_errors = item.get("requestErrorMessages") or []
+    has_profile_fields = any(
+        item.get(k) is not None
+        for k in ("followersCount", "followers", "id", "postsCount", "fullName")
+    )
+
+    if error_code or (request_errors and not has_profile_fields):
+        combined = " ".join(str(m) for m in request_errors).lower()
+        desc = str(item.get("errorDescription") or "")
+        if "blocked" in combined or "429" in combined or "rate" in combined:
+            raise ScrapeUpstreamError(
+                f"Instagram blocked the scrape request for @{username}: "
+                f"{desc or 'BlockedError'}"
+            )
+        raise ProfileNotFoundError(
+            f"Creator '{username}' not found or private on Instagram"
+        )
+
+    return item
+
+
 def _scrape_instagram_creator_sync(username: str) -> dict:
     """
     Call the Apify Instagram Profile Scraper actor. Blocking.
@@ -64,16 +92,21 @@ def _scrape_instagram_creator_sync(username: str) -> dict:
             "APIFY_TOKEN is not configured; Instagram scraping is unavailable"
         )
 
+    clean_username = username.strip().lstrip("@")
     client = ApifyClient(settings.apify_token)
 
+    # `apify/instagram-profile-scraper` manages its own proxy rotation
+    # internally and no longer exposes `proxy` in its input schema. Passing
+    # `{"useApifyProxy": True}` forces the actor onto shared datacenter proxies,
+    # which Instagram blocks with `BlockedError: BLOCKED`.
+    #
     # A `resultsLimit` used to be sent here too. It is not an input of this
     # actor (it belongs to the general Instagram scraper) and was silently
     # ignored, so the post count was never what this code implied (V3 Phase 1
     # audit). The actor returns the profile's ~12 latest posts, pinned included;
     # pinned ones are flagged and excluded downstream.
     run_input = {
-        "usernames": [username],
-        "proxy": {"useApifyProxy": True},
+        "usernames": [clean_username],
     }
 
     run = client.actor(ACTOR_ID).call(run_input=run_input)
@@ -84,9 +117,9 @@ def _scrape_instagram_creator_sync(username: str) -> dict:
     if not items:
         # The actor ran and returned nothing: private, renamed, or not a real
         # account. This one genuinely is about the creator's profile.
-        raise ProfileNotFoundError(f"Creator '{username}' not found on Instagram")
+        raise ProfileNotFoundError(f"Creator '{clean_username}' not found on Instagram")
 
-    return items[0]
+    return _validate_item(items[0], clean_username)
 
 
 async def scrape_instagram_creator(username: str) -> dict:

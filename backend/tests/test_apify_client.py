@@ -197,23 +197,52 @@ def test_an_empty_dataset_is_a_missing_profile(apify):
         _scrape_instagram_creator_sync("aaravfits")
 
 
+def test_a_blocked_dataset_error_item_is_an_upstream_failure(apify):
+    """
+    When Instagram blocks the crawler, the actor still finishes SUCCEEDED and
+    writes a sentinel error item to the dataset instead of throwing. It must
+    surface as ScrapeUpstreamError rather than storing a 0-follower profile.
+    """
+    apify(RunV3(), items=[{
+        "url": "https://www.instagram.com/aaravfits",
+        "error": "no_items",
+        "errorDescription": "Empty or private data for provided input",
+        "requestErrorMessages": ["BlockedError: BLOCKED\n    at fetchRouteDefinition"],
+    }])
+
+    with pytest.raises(ScrapeUpstreamError, match="aaravfits"):
+        _scrape_instagram_creator_sync("aaravfits")
+
+
+def test_a_private_or_missing_dataset_error_item_is_not_found(apify):
+    """An unblocked `no_items` sentinel means the account is private or missing."""
+    apify(RunV3(), items=[{
+        "url": "https://www.instagram.com/ghost",
+        "error": "no_items",
+        "errorDescription": "Empty or private data for provided input",
+    }])
+
+    with pytest.raises(ProfileNotFoundError, match="ghost"):
+        _scrape_instagram_creator_sync("ghost")
+
+
 # ---------------------------------------------------------------------------
 # What we actually send Apify
 # ---------------------------------------------------------------------------
 
 def test_the_actor_and_input_match_what_apify_expects(apify):
     """
-    `usernames` is still the documented input key for
-    apify/instagram-profile-scraper. Asserting it here means a rename is caught
-    by a test rather than by a user.
+    `usernames` is the documented input key for apify/instagram-profile-scraper,
+    and `proxy` must be omitted so the actor uses its managed proxy rotation
+    rather than forcing shared datacenter proxies that Instagram blocks.
     """
     recorder = apify(RunV3())
 
-    _scrape_instagram_creator_sync("aaravfits")
+    _scrape_instagram_creator_sync(" @aaravfits ")
 
     assert recorder["actor_id"] == "apify/instagram-profile-scraper"
-    assert recorder["run_input"]["usernames"] == ["aaravfits"]
-    assert recorder["run_input"]["proxy"] == {"useApifyProxy": True}
+    assert recorder["run_input"] == {"usernames": ["aaravfits"]}
+    assert "proxy" not in recorder["run_input"]
 
 
 async def test_the_async_wrapper_does_not_block_the_event_loop(apify):
