@@ -219,6 +219,10 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Normalize GHCR repository name
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: echo "GHCR_REPO=$(printf '%s' "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_ENV"
+
       - name: Publish production image to GHCR
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: docker/build-push-action@v5
@@ -227,6 +231,6 @@ jobs:
           file: ./backend/Dockerfile
           push: true
           tags: |
-            ghcr.io/${{ github.repository }}/backend:latest
-            ghcr.io/${{ github.repository }}/backend:${{ github.sha }}
+            ghcr.io/${{ env.GHCR_REPO }}/backend:latest
+            ghcr.io/${{ env.GHCR_REPO }}/backend:${{ github.sha }}
           cache-from: type=gha
