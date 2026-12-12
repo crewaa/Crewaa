@@ -188,9 +188,28 @@ jobs:
           cache-to: type=gha,mode=max
 
       - name: Verify container execution & prompt evals in Docker
+        env:
+          APP_NAME: Crewaa-CI
+          ENV: test
+          DATABASE_URL: postgresql+asyncpg://USER:PASSWORD@localhost:5432/crewaa_ci
+          JWT_SECRET_KEY: ci-only-secret-not-used-in-any-real-environment
+          JWT_ALGORITHM: HS256
+          ACCESS_TOKEN_EXPIRE_MINUTES: "60"
+          REFRESH_TOKEN_EXPIRE_DAYS: "7"
+          GOOGLE_CLIENT_ID: ci-client-id.apps.googleusercontent.com
         run: |
-          docker run --rm crewaa-backend:test python -c "import app.main; print('Container image imports cleanly!')"
-          docker run --rm crewaa-backend:test python -m evals.runner
+          docker run --rm \
+            -e APP_NAME -e ENV -e DATABASE_URL \
+            -e JWT_SECRET_KEY -e JWT_ALGORITHM \
+            -e ACCESS_TOKEN_EXPIRE_MINUTES -e REFRESH_TOKEN_EXPIRE_DAYS \
+            -e GOOGLE_CLIENT_ID \
+            crewaa-backend:test python -c "import app.main; print('Container image imports cleanly!')"
+          docker run --rm \
+            -e APP_NAME -e ENV -e DATABASE_URL \
+            -e JWT_SECRET_KEY -e JWT_ALGORITHM \
+            -e ACCESS_TOKEN_EXPIRE_MINUTES -e REFRESH_TOKEN_EXPIRE_DAYS \
+            -e GOOGLE_CLIENT_ID \
+            crewaa-backend:test python -m evals.runner
 
       - name: Log in to GitHub Container Registry
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
