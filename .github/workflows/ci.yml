@@ -57,8 +57,8 @@ jobs:
         # suite. See backend/evals/README.md.
         run: python -m evals.runner
 
-      - name: LLM Judge & Calibration unit tests
-        run: pytest -q tests/test_judge_calibration.py
+      - name: AI Evaluation, Judge Calibration & Telemetry tests
+        run: pytest -q tests/test_judge_calibration.py tests/test_eval_telemetry.py
 
       - name: Migrations build a schema matching the models
         # Guards against a repeat of revision dd173ce633c3, which silently

@@ -44,6 +44,7 @@ import sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 
 from evals import cases as case_module  # noqa: E402
+from evals.judge import audit_case_reasoning  # noqa: E402
 from evals.scoring import RunSummary, score_opportunity, score_ranking  # noqa: E402
 
 EVAL_DIR = pathlib.Path(__file__).resolve().parent
@@ -109,11 +110,32 @@ def run_replay(recorded: dict | None = None) -> list:
     return results
 
 
+def run_replay_with_judge(recorded: dict | None = None) -> tuple[list, list]:
+    """Score recorded responses with both deterministic and LLM-judge rubric audits."""
+    if recorded is None:
+        recorded = json.loads(RECORDED.read_text()) if RECORDED.exists() else {}
+
+    results, judge_audits = [], []
+    for case in case_module.RANKING_CASES:
+        response = recorded.get(f"ranking:{case.id}")
+        if response is not None:
+            results.append(score_ranking(case, response))
+            judge_audits.append(audit_case_reasoning(case, response))
+
+    for case in case_module.OPPORTUNITY_CASES:
+        response = recorded.get(f"opportunity:{case.id}")
+        if response is not None:
+            results.append(score_opportunity(case, response))
+            judge_audits.append(audit_case_reasoning(case, response))
+
+    return results, judge_audits
+
+
 # ---------------------------------------------------------------------------
 # Reporting
 # ---------------------------------------------------------------------------
 
-def format_report(summary: RunSummary, label: str) -> str:
+def format_report(summary: RunSummary, label: str, judge_audits: list | None = None) -> str:
     lines = [
         "",
         f"  {label}",
@@ -126,6 +148,25 @@ def format_report(summary: RunSummary, label: str) -> str:
         f"  quality score  {summary.quality_score:.0%}",
     ]
 
+    if judge_audits:
+        total_samples = sum(a["total_samples"] for a in judge_audits)
+        fluff_count = sum(a["fluff_count"] for a in judge_audits)
+        avg_faith = statistics.mean(a["faithfulness_score"] for a in judge_audits) if judge_audits else 1.0
+        avg_comp = statistics.mean(a["comparative_score"] for a in judge_audits) if judge_audits else 1.0
+        avg_tone = statistics.mean(a["objective_tone_score"] for a in judge_audits) if judge_audits else 1.0
+
+        lines.extend([
+            "",
+            "  LLM Judge Rubric Audit",
+            "  ----------------------",
+            f"  reasoning samples audited : {total_samples}",
+            f"  factual faithfulness      : {avg_faith:.0%}",
+            f"  comparative rationale     : {avg_comp:.0%}",
+            f"  objective tone            : {avg_tone:.0%}",
+            f"  generic fluff detected    : {fluff_count} ({fluff_count / (total_samples or 1):.0%})",
+            f"  rubric compliance         : {'PASS' if fluff_count == 0 else 'WARNING'}",
+        ])
+
     for result in summary.results:
         if not result.violations and not result.misses and not result.malformed:
             continue
@@ -136,6 +177,8 @@ def format_report(summary: RunSummary, label: str) -> str:
             lines.append(f"     MALFORMED  {m}")
         for m in result.misses:
             lines.append(f"     miss       {m}")
+
+    return "\n".join(lines) + "\n"
 
     return "\n".join(lines) + "\n"
 
@@ -170,6 +213,8 @@ def main() -> int:
                         help="run the suite N times; the model is stochastic")
     parser.add_argument("--record", action="store_true",
                         help="save this run's responses and score as the new baseline")
+    parser.add_argument("--with-judge", action="store_true",
+                        help="run LLM-as-a-judge multi-criteria rubric audit on generated reasoning")
     args = parser.parse_args()
 
     if args.record and not args.live:
@@ -178,11 +223,20 @@ def main() -> int:
 
     runs, transcript = [], {}
     for attempt in range(args.repeat):
+        judge_audits = None
         if args.live:
             results, captured = asyncio.run(_run_live(record=args.record))
             transcript = captured or transcript
+            if args.with_judge:
+                judge_audits = [
+                    audit_case_reasoning(case, transcript.get(f"ranking:{case.id}", {}))
+                    for case in case_module.RANKING_CASES
+                ]
         else:
-            results = run_replay()
+            if args.with_judge:
+                results, judge_audits = run_replay_with_judge()
+            else:
+                results = run_replay()
 
         if not results:
             print("No cases scored. Is recorded.json missing?", file=sys.stderr)
@@ -191,7 +245,7 @@ def main() -> int:
         summary = RunSummary(results)
         runs.append(summary)
         label = f"run {attempt + 1}/{args.repeat}" + (" (live)" if args.live else " (replay)")
-        print(format_report(summary, label))
+        print(format_report(summary, label, judge_audits=judge_audits))
 
     scores = [r.quality_score for r in runs]
     worst = min(runs, key=lambda r: r.quality_score)

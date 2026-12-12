@@ -27,6 +27,7 @@ from app.modules.authenticity.router import router as authenticity_router
 from app.modules.scraping.refresh import router as refresh_router
 from app.modules.waitlist.router import router as waitlist_router
 from app.modules.email.router import router as email_router
+from app.modules.ai.eval_router import eval_router
 
 
 # Before the app is built, so the ASGI integration wraps everything below.
@@ -152,6 +153,7 @@ app.include_router(authenticity_router)
 app.include_router(refresh_router)
 app.include_router(waitlist_router)
 app.include_router(email_router)
+app.include_router(eval_router)
 
 
 @app.get("/proxy/image")

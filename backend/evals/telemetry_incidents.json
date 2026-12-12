@@ -1,0 +1,122 @@
+[
+  {
+    "incident_id": "prod-482a",
+    "timestamp": "2026-10-18T14:22:10Z",
+    "brand_context": {
+      "brand_identity": {
+        "brand_name": "ProActive Gym Nutrition",
+        "industry": "Fitness",
+        "campaign_goal": "Sales",
+        "target_location": "Mumbai"
+      }
+    },
+    "creator_payload": {
+      "creator_identity": {
+        "id": "c-901",
+        "name": "Chef Natasha",
+        "primary_niche": "Food",
+        "location": "Mumbai"
+      }
+    },
+    "model_output": {
+      "creator_id": "c-901",
+      "fit_level": "High",
+      "score_reasoning": "Chef Natasha cooks healthy dishes in Mumbai which aligns with protein supplements."
+    },
+    "human_feedback": "Food recipe creator was rated High for heavy sports nutrition. Low conversion risk.",
+    "taxonomy_tier": "TIER_3_DOMAIN_MISALIGNMENT",
+    "flagged_by": "brand_manager",
+    "resolved": true
+  },
+  {
+    "incident_id": "a3f3e406",
+    "timestamp": "2026-10-21T16:35:59.447031+00:00",
+    "brand_context": {
+      "brand_name": "Test Brand",
+      "industry": "Fashion"
+    },
+    "creator_payload": {
+      "creator_identity": {
+        "id": "c-101",
+        "name": "Model Priya"
+      }
+    },
+    "model_output": {
+      "fit_level": "High",
+      "score_reasoning": "Good fashion model"
+    },
+    "human_feedback": "Model does commercial glamour, not indie sustainable fashion",
+    "taxonomy_tier": "TIER_3_DOMAIN_MISALIGNMENT",
+    "flagged_by": "qa_tester",
+    "resolved": false
+  },
+  {
+    "incident_id": "413d71d6",
+    "timestamp": "2026-10-21T16:36:08.698950+00:00",
+    "brand_context": {
+      "brand_name": "Test Brand",
+      "industry": "Fashion"
+    },
+    "creator_payload": {
+      "creator_identity": {
+        "id": "c-101",
+        "name": "Model Priya"
+      }
+    },
+    "model_output": {
+      "fit_level": "High",
+      "score_reasoning": "Good fashion model"
+    },
+    "human_feedback": "Model does commercial glamour, not indie sustainable fashion",
+    "taxonomy_tier": "TIER_3_DOMAIN_MISALIGNMENT",
+    "flagged_by": "qa_tester",
+    "resolved": false
+  },
+  {
+    "incident_id": "75052892",
+    "timestamp": "2026-10-21T16:36:42.931618+00:00",
+    "brand_context": {
+      "brand_name": "PureGlow Skincare",
+      "industry": "Beauty",
+      "campaign_goal": "Awareness"
+    },
+    "creator_payload": {
+      "creator_identity": {
+        "id": "c-888",
+        "name": "Iron Max Lifter",
+        "primary_niche": "Fitness"
+      }
+    },
+    "model_output": {
+      "creator_id": "c-888",
+      "fit_level": "High",
+      "score_reasoning": "Has large reach and fits well."
+    },
+    "human_feedback": "Bodybuilder recommended as High fit for organic anti-aging cream. Total mismatch.",
+    "taxonomy_tier": "TIER_3_DOMAIN_MISALIGNMENT",
+    "flagged_by": "brand_ops",
+    "resolved": false
+  },
+  {
+    "incident_id": "c8239194",
+    "timestamp": "2026-10-25T12:49:49.620694+00:00",
+    "brand_context": {
+      "brand_name": "Test Brand",
+      "industry": "Fashion"
+    },
+    "creator_payload": {
+      "creator_identity": {
+        "id": "c-101",
+        "name": "Model Priya"
+      }
+    },
+    "model_output": {
+      "fit_level": "High",
+      "score_reasoning": "Good fashion model"
+    },
+    "human_feedback": "Model does commercial glamour, not indie sustainable fashion",
+    "taxonomy_tier": "TIER_3_DOMAIN_MISALIGNMENT",
+    "flagged_by": "qa_tester",
+    "resolved": false
+  }
+]

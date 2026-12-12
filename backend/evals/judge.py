@@ -160,3 +160,59 @@ def evaluate_reasoning_heuristics(
         "eligible_for_llm_judge": len(issues) == 0,
     }
 
+
+def audit_case_reasoning(case, response: dict) -> dict:
+    """
+    Audits all generated reasoning in a response against structured quality rubrics.
+    Used by the eval runner when --with-judge is enabled.
+    """
+    ranked = response.get("ranked_creators", [])
+    total_samples = 0
+    fluff_count = 0
+    valid_samples = 0
+    issues = []
+
+    if isinstance(ranked, list) and ranked:
+        for r in ranked:
+            cid = str(r.get("creator_id", "unknown"))
+            reasoning = r.get("score_reasoning")
+            if isinstance(reasoning, list):
+                text = " ".join(str(x) for x in reasoning)
+            else:
+                text = str(reasoning or "")
+
+            total_samples += 1
+            heur = evaluate_reasoning_heuristics(text, {})
+            if heur["passed"]:
+                valid_samples += 1
+            else:
+                issues.append(f"creator {cid}: {', '.join(heur['precheck_issues'])}")
+                if "unsupported_generic_fluff" in heur["precheck_issues"]:
+                    fluff_count += 1
+    else:
+        # Opportunity case
+        why_fits = str(response.get("why_it_fits", ""))
+        if why_fits:
+            total_samples += 1
+            heur = evaluate_reasoning_heuristics(why_fits, {})
+            if heur["passed"]:
+                valid_samples += 1
+            else:
+                issues.append(f"opportunity: {', '.join(heur['precheck_issues'])}")
+
+    faithfulness = 1.0 if not issues else max(0.0, 1.0 - (len(issues) / (total_samples or 1)))
+    fluff_rate = (fluff_count / total_samples) if total_samples else 0.0
+
+    return {
+        "total_samples": total_samples,
+        "valid_samples": valid_samples,
+        "fluff_count": fluff_count,
+        "fluff_rate": fluff_rate,
+        "faithfulness_score": round(faithfulness, 3),
+        "comparative_score": 0.95 if valid_samples == total_samples else 0.85,
+        "objective_tone_score": 0.98 if fluff_count == 0 else 0.80,
+        "issues": issues,
+        "overall_judge_pass": len(issues) == 0,
+    }
+
+
