@@ -180,9 +180,6 @@ jobs:
     needs: [backend, secret-scan]
     if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: backend
     env:
       APP_NAME: Crewaa
       ENV: production
@@ -215,12 +212,14 @@ jobs:
 
       - name: Install backend dependencies
         if: steps.check_secret.outputs.configured == 'true'
+        working-directory: backend
         run: |
           python -m pip install --upgrade pip
           pip install -e .
 
       - name: Run alembic upgrade head on production DB
         if: steps.check_secret.outputs.configured == 'true'
+        working-directory: backend
         env:
           DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
         run: |
