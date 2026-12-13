@@ -12,10 +12,14 @@ import {
   View,
 } from 'react-native';
 import {
+  CalendarDays,
+  Check,
   CheckCircle2,
   ExternalLink,
   FileText,
+  Handshake,
   IndianRupee,
+  PackageCheck,
   Plus,
   RotateCcw,
   Send,
@@ -28,6 +32,7 @@ import {
 import { PeacockColors } from '../../constants/Colors';
 import { Button } from './Button';
 import {
+  DealTerms,
   DeliveryState,
   InvoiceState,
 } from '../../types';
@@ -35,33 +40,50 @@ import {
   cancelInvoice,
   createInvoice,
   markInvoicePaid,
+  respondToOffer,
   reviewDelivery,
   submitDelivery,
 } from '../../lib/deals';
 
+export type MobileWorkspaceTab = 'terms' | 'delivery' | 'invoice';
+
 interface Props {
   visible: boolean;
+  initialTab?: MobileWorkspaceTab;
   onClose: () => void;
   interestId: number;
   counterpartName: string;
+  terms: DealTerms | null;
   delivery: DeliveryState | null;
   invoiceState: InvoiceState | null;
+  onTermsChange: (next: DealTerms) => void;
   onDeliveryChange: (next: DeliveryState) => void;
   onInvoiceChange: (next: InvoiceState) => void;
 }
 
 export function DealDeliveryInvoiceModal({
   visible,
+  initialTab = 'delivery',
   onClose,
   interestId,
   counterpartName,
+  terms,
   delivery,
   invoiceState,
+  onTermsChange,
   onDeliveryChange,
   onInvoiceChange,
 }: Props) {
+  const [activeTab, setActiveTab] = useState<MobileWorkspaceTab>(initialTab);
   const [busy, setBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+
+  useEffect(() => {
+    if (visible) {
+      setActiveTab(initialTab);
+      setErrorMsg('');
+    }
+  }, [visible, initialTab]);
 
   // Deliverable submission state
   const [submittingLabel, setSubmittingLabel] = useState<string | null>(null);
@@ -243,6 +265,23 @@ export function DealDeliveryInvoiceModal({
     }
   };
 
+  const handleOfferAction = async (offerId: number, action: 'accept' | 'decline' | 'withdraw') => {
+    setErrorMsg('');
+    setBusy(true);
+    try {
+      const next = await respondToOffer(interestId, offerId, action);
+      onTermsChange(next);
+    } catch (err: any) {
+      setErrorMsg(err?.detail || err?.message || 'Could not update offer.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const termsAgreed = Boolean(terms?.agreed);
+  const deliveryComplete = Boolean(delivery?.complete);
+  const offerToShow = terms?.agreed || terms?.current;
+
   const inputStyle = {
     backgroundColor: PeacockColors.deep,
     borderRadius: 10,
@@ -275,15 +314,59 @@ export function DealDeliveryInvoiceModal({
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <View>
               <Text style={{ color: PeacockColors.text, fontSize: 18, fontWeight: '800' }}>
-                Deliverables &amp; Invoice
+                Deal Workspace
               </Text>
               <Text style={{ color: PeacockColors.muted, fontSize: 12 }}>
-                Verify all deliverables to unlock direct invoicing
+                Terms → Deliverable Verification → Direct Invoice
               </Text>
             </View>
             <Pressable onPress={onClose} style={{ padding: 4 }}>
               <X size={20} color={PeacockColors.muted} />
             </Pressable>
+          </View>
+
+          {/* 3-Step Segmented Tabs */}
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            {(
+              [
+                { id: 'terms', label: '1. Terms', done: termsAgreed },
+                { id: 'delivery', label: '2. Delivery', done: deliveryComplete },
+                { id: 'invoice', label: '3. Invoice', done: activeInvoice?.status === 'paid' },
+              ] as const
+            ).map((t) => {
+              const isAct = activeTab === t.id;
+              return (
+                <Pressable
+                  key={t.id}
+                  onPress={() => setActiveTab(t.id)}
+                  style={{
+                    flex: 1,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 4,
+                    paddingVertical: 9,
+                    borderRadius: 10,
+                    backgroundColor: isAct ? PeacockColors.teal : PeacockColors.deep,
+                    borderWidth: 1,
+                    borderColor: isAct ? PeacockColors.teal : PeacockColors.line,
+                  }}
+                >
+                  {t.done && !isAct ? (
+                    <CheckCircle2 size={12} color={PeacockColors.ok} />
+                  ) : null}
+                  <Text
+                    style={{
+                      color: isAct ? PeacockColors.onTeal : PeacockColors.text,
+                      fontSize: 12,
+                      fontWeight: '700',
+                    }}
+                  >
+                    {t.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
           </View>
 
           {errorMsg ? (
@@ -292,8 +375,138 @@ export function DealDeliveryInvoiceModal({
 
           <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
             <View style={{ gap: 16, paddingBottom: 16 }}>
-              {/* SECTION 1: DELIVERABLES */}
-              {delivery ? (
+              {/* TAB 1: TERMS */}
+              {activeTab === 'terms' ? (
+                <View
+                  style={{
+                    borderRadius: 14,
+                    borderWidth: 1,
+                    borderColor: PeacockColors.line,
+                    backgroundColor: PeacockColors.deep,
+                    padding: 14,
+                    gap: 10,
+                  }}
+                >
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      <Handshake size={16} color={termsAgreed ? PeacockColors.ok : PeacockColors.teal} />
+                      <Text style={{ color: PeacockColors.text, fontSize: 14, fontWeight: '700' }}>
+                        {termsAgreed ? 'Terms Agreed' : terms?.current ? 'Pending Offer' : 'No Terms Yet'}
+                      </Text>
+                    </View>
+                    {offerToShow ? (
+                      <Text style={{ color: PeacockColors.gold, fontSize: 16, fontWeight: '800' }}>
+                        {offerToShow.currency === 'INR' ? '₹' : `${offerToShow.currency} `}
+                        {Number(offerToShow.fee).toLocaleString()}
+                      </Text>
+                    ) : null}
+                  </View>
+
+                  {!offerToShow ? (
+                    <Text style={{ color: PeacockColors.muted, fontSize: 12, lineHeight: 18 }}>
+                      Discuss your deliverables and fee in chat, then agree on terms on web or wait for an offer to accept here.
+                    </Text>
+                  ) : (
+                    <>
+                      {offerToShow.deadline ? (
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                          <CalendarDays size={13} color={PeacockColors.muted} />
+                          <Text style={{ color: PeacockColors.muted, fontSize: 12 }}>
+                            Deadline: {new Date(offerToShow.deadline).toLocaleDateString()}
+                          </Text>
+                        </View>
+                      ) : null}
+
+                      {offerToShow.deliverables && offerToShow.deliverables.length > 0 ? (
+                        <View style={{ gap: 4 }}>
+                          {offerToShow.deliverables.map((d, i) => (
+                            <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                              <Check size={12} color={PeacockColors.teal} />
+                              <Text style={{ color: PeacockColors.text, fontSize: 12 }}>{d}</Text>
+                            </View>
+                          ))}
+                        </View>
+                      ) : null}
+
+                      {offerToShow.note ? (
+                        <Text style={{ color: PeacockColors.muted, fontSize: 12, fontStyle: 'italic' }}>
+                          &quot;{offerToShow.note}&quot;
+                        </Text>
+                      ) : null}
+
+                      {terms?.can_respond && terms.current ? (
+                        <View style={{ flexDirection: 'row', gap: 8, marginTop: 4 }}>
+                          <Button
+                            title="Accept"
+                            variant="primary"
+                            size="sm"
+                            loading={busy}
+                            onPress={() => handleOfferAction(terms.current!.id, 'accept')}
+                            style={{ flex: 1 }}
+                          />
+                          <Button
+                            title="Decline"
+                            variant="danger"
+                            size="sm"
+                            loading={busy}
+                            onPress={() => handleOfferAction(terms.current!.id, 'decline')}
+                          />
+                        </View>
+                      ) : null}
+
+                      {terms?.can_withdraw && terms.current ? (
+                        <Button
+                          title="Withdraw Offer"
+                          variant="outline"
+                          size="sm"
+                          loading={busy}
+                          onPress={() => handleOfferAction(terms.current!.id, 'withdraw')}
+                        />
+                      ) : null}
+
+                      {termsAgreed ? (
+                        <Button
+                          title="Continue to 2. Delivery"
+                          variant="outline"
+                          size="sm"
+                          icon={<PackageCheck size={14} color={PeacockColors.teal} />}
+                          onPress={() => setActiveTab('delivery')}
+                        />
+                      ) : null}
+                    </>
+                  )}
+                </View>
+              ) : null}
+
+              {/* TAB 2: DELIVERABLES */}
+              {activeTab === 'delivery' && !termsAgreed ? (
+                <View
+                  style={{
+                    borderRadius: 14,
+                    borderWidth: 1,
+                    borderStyle: 'dashed',
+                    borderColor: PeacockColors.line,
+                    padding: 18,
+                    gap: 10,
+                    alignItems: 'center',
+                  }}
+                >
+                  <Text style={{ color: PeacockColors.text, fontSize: 14, fontWeight: '700' }}>
+                    Agree on Terms First
+                  </Text>
+                  <Text style={{ color: PeacockColors.muted, fontSize: 12, textAlign: 'center' }}>
+                    Deliverable submission and verification unlock once deal terms are accepted in Step 1.
+                  </Text>
+                  <Button
+                    title="Go to 1. Terms"
+                    variant="primary"
+                    size="sm"
+                    onPress={() => setActiveTab('terms')}
+                  />
+                </View>
+              ) : null}
+
+              {activeTab === 'delivery' && termsAgreed && delivery ? (
                 <View
                   style={{
                     borderRadius: 14,
@@ -306,7 +519,7 @@ export function DealDeliveryInvoiceModal({
                 >
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                     <Text style={{ color: PeacockColors.text, fontSize: 14, fontWeight: '700' }}>
-                      1. Deliverable Verification
+                      Deliverable Verification
                     </Text>
                     <Text
                       style={{
@@ -600,8 +813,35 @@ export function DealDeliveryInvoiceModal({
                 </View>
               ) : null}
 
-              {/* SECTION 2: INVOICE */}
-              {invoiceState ? (
+              {/* TAB 3: INVOICE */}
+              {activeTab === 'invoice' && !termsAgreed ? (
+                <View
+                  style={{
+                    borderRadius: 14,
+                    borderWidth: 1,
+                    borderStyle: 'dashed',
+                    borderColor: PeacockColors.line,
+                    padding: 18,
+                    gap: 10,
+                    alignItems: 'center',
+                  }}
+                >
+                  <Text style={{ color: PeacockColors.text, fontSize: 14, fontWeight: '700' }}>
+                    Terms Not Agreed Yet
+                  </Text>
+                  <Text style={{ color: PeacockColors.muted, fontSize: 12, textAlign: 'center' }}>
+                    Agree on terms first, then verify deliverables to unlock invoicing.
+                  </Text>
+                  <Button
+                    title="Go to 1. Terms"
+                    variant="primary"
+                    size="sm"
+                    onPress={() => setActiveTab('terms')}
+                  />
+                </View>
+              ) : null}
+
+              {activeTab === 'invoice' && termsAgreed && invoiceState ? (
                 <View
                   style={{
                     borderRadius: 14,
@@ -615,7 +855,7 @@ export function DealDeliveryInvoiceModal({
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                     <FileText size={16} color={PeacockColors.teal} />
                     <Text style={{ color: PeacockColors.text, fontSize: 14, fontWeight: '700' }}>
-                      2. Direct Invoice for Payment
+                      Direct Invoice for Payment
                     </Text>
                   </View>
 

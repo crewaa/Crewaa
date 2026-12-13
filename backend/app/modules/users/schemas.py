@@ -1,4 +1,4 @@
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, field_validator
 from app.modules.authenticity.schemas import AuthenticitySummary
 
 
@@ -73,6 +73,11 @@ class CreatorProfileResponse(BaseModel):
     youtube_profile_link: str | None
     bio: str | None
     rate_card: RateCard | None = None
+
+    @field_validator("rate_card", mode="before")
+    @classmethod
+    def _coerce_rate_card(cls, value):
+        return parse_rate_card(value)
 
     class Config:
         from_attributes = True

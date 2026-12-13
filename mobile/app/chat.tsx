@@ -34,7 +34,7 @@ import { getDelivery, getInvoiceState } from '../lib/deals';
 import { getThread, markRead, sendMessage } from '../lib/messages';
 import { useAuth } from '../lib/auth-context';
 import { Button } from '../components/ui/Button';
-import { DealDeliveryInvoiceModal } from '../components/ui/InvoiceModal';
+import { DealDeliveryInvoiceModal, MobileWorkspaceTab } from '../components/ui/InvoiceModal';
 import { RateCardView } from '../components/ui/RateCardView';
 import { RateCardEditor } from '../components/ui/RateCardEditor';
 import { EMPTY_RATE_CARD, hasRateCardContent, updateCreatorRateCard } from '../lib/rate-card';
@@ -51,14 +51,14 @@ export default function ChatScreen() {
 
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
-  const [showTerms, setShowTerms] = useState(false);
   const [showSharedRates, setShowSharedRates] = useState(false);
   const [rateCardModalOpen, setRateCardModalOpen] = useState(false);
   const [editingRateCard, setEditingRateCard] = useState(false);
   const [draftRateCard, setDraftRateCard] = useState<RateCard>(EMPTY_RATE_CARD);
   const [rateCardNote, setRateCardNote] = useState('');
   const [savingRateCard, setSavingRateCard] = useState(false);
-  const [invoiceModalOpen, setInvoiceModalOpen] = useState(false);
+  const [workspaceOpen, setWorkspaceOpen] = useState(false);
+  const [workspaceTab, setWorkspaceTab] = useState<MobileWorkspaceTab>('terms');
   const [isKeyboardVisible, setIsKeyboardVisible] = useState(false);
   const flatListRef = useRef<FlatList>(null);
   const isCreator = user?.role === 'INFLUENCER';
@@ -375,7 +375,58 @@ export default function ChatScreen() {
 
   const counterpart = thread.counterpart;
   const isClosed = thread.interest_status === 'withdrawn';
-  const activeOffer = terms?.agreed || terms?.current;
+
+  const openWorkspace = (tab?: MobileWorkspaceTab) => {
+    if (tab) {
+      setWorkspaceTab(tab);
+    } else if (invoiceState?.invoice || invoiceState?.can_create || delivery?.complete) {
+      setWorkspaceTab('invoice');
+    } else if (terms?.agreed) {
+      setWorkspaceTab('delivery');
+    } else {
+      setWorkspaceTab('terms');
+    }
+    setWorkspaceOpen(true);
+  };
+
+  const nextMobileStage = (() => {
+    if (!terms?.agreed) {
+      return {
+        tab: 'terms' as MobileWorkspaceTab,
+        label: terms?.can_respond ? 'Review Offer' : terms?.current ? 'View Offer' : 'Deal Terms',
+        highlight: Boolean(terms?.can_respond),
+      };
+    }
+    if (!delivery?.complete) {
+      return {
+        tab: 'delivery' as MobileWorkspaceTab,
+        label: delivery?.can_review
+          ? 'Verify Delivery'
+          : delivery?.can_submit
+          ? 'Add Delivery'
+          : 'View Delivery',
+        highlight: Boolean(delivery?.can_review || delivery?.can_submit),
+      };
+    }
+    if (invoiceState?.can_create) {
+      return { tab: 'invoice' as MobileWorkspaceTab, label: 'Send Invoice', highlight: true };
+    }
+    if (invoiceState?.invoice?.status === 'sent') {
+      return {
+        tab: 'invoice' as MobileWorkspaceTab,
+        label: invoiceState.can_mark_paid ? 'Mark Paid' : invoiceState.invoice.invoice_number,
+        highlight: Boolean(invoiceState.can_mark_paid),
+      };
+    }
+    if (invoiceState?.invoice?.status === 'paid') {
+      return {
+        tab: 'invoice' as MobileWorkspaceTab,
+        label: `Paid · ${invoiceState.invoice.invoice_number}`,
+        highlight: false,
+      };
+    }
+    return { tab: 'invoice' as MobileWorkspaceTab, label: 'Invoice', highlight: false };
+  })();
 
   return (
     <View style={{ flex: 1, backgroundColor: PeacockColors.bg }}>
@@ -442,7 +493,7 @@ export default function ChatScreen() {
           </View>
         </View>
 
-        {/* Right Header Actions: Shared Rates / Creator Rate Card / Deal Terms */}
+        {/* Clean Header Actions: Shared Rates + Single Deal Workspace */}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           {hasRateCardContent(thread.shared_rate_card) ? (
             <TouchableOpacity
@@ -473,33 +524,10 @@ export default function ChatScreen() {
             </TouchableOpacity>
           ) : null}
 
-          {isCreator && !isClosed ? (
-            <TouchableOpacity
-              activeOpacity={0.8}
-              onPress={handleOpenRateCardModal}
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: 4,
-                paddingHorizontal: 9,
-                paddingVertical: 6,
-                borderRadius: 10,
-                backgroundColor: 'rgba(38, 189, 176, 0.15)',
-                borderWidth: 1,
-                borderColor: 'rgba(38, 189, 176, 0.4)',
-              }}
-            >
-              <IndianRupee size={13} color={PeacockColors.teal} />
-              <Text style={{ color: PeacockColors.teal, fontSize: 11, fontWeight: '700' }}>
-                Rate Card
-              </Text>
-            </TouchableOpacity>
-          ) : null}
-
           {terms ? (
             <TouchableOpacity
               activeOpacity={0.8}
-              onPress={() => setShowTerms((v) => !v)}
+              onPress={() => openWorkspace()}
               style={{
                 flexDirection: 'row',
                 alignItems: 'center',
@@ -507,84 +535,105 @@ export default function ChatScreen() {
                 paddingHorizontal: 10,
                 paddingVertical: 6,
                 borderRadius: 10,
-                backgroundColor: showTerms
+                backgroundColor: nextMobileStage.highlight
                   ? PeacockColors.teal
-                  : terms.agreed
-                  ? 'rgba(134, 211, 107, 0.15)'
+                  : invoiceState?.invoice?.status === 'paid'
+                  ? 'rgba(134, 211, 107, 0.2)'
                   : 'rgba(38, 189, 176, 0.15)',
                 borderWidth: 1,
-                borderColor: terms.agreed ? 'rgba(134, 211, 107, 0.4)' : PeacockColors.line,
-              }}
-            >
-              <Handshake size={14} color={showTerms ? PeacockColors.onTeal : terms.agreed ? PeacockColors.ok : PeacockColors.teal} />
-              <Text
-                style={{
-                  color: showTerms ? PeacockColors.onTeal : terms.agreed ? PeacockColors.ok : PeacockColors.teal,
-                  fontSize: 11,
-                  fontWeight: '700',
-                }}
-              >
-                {terms.agreed ? 'Agreed' : terms.current ? 'Terms' : 'Deal'}
-              </Text>
-            </TouchableOpacity>
-          ) : null}
-
-          {terms?.agreed && invoiceState ? (
-            <TouchableOpacity
-              activeOpacity={0.8}
-              onPress={() => setInvoiceModalOpen(true)}
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: 4,
-                paddingHorizontal: 9,
-                paddingVertical: 6,
-                borderRadius: 10,
-                backgroundColor:
-                  invoiceState.invoice?.status === 'paid'
-                    ? 'rgba(134, 211, 107, 0.2)'
-                    : invoiceState.can_create
-                    ? PeacockColors.teal
-                    : 'rgba(38, 189, 176, 0.15)',
-                borderWidth: 1,
                 borderColor:
-                  invoiceState.invoice?.status === 'paid'
+                  invoiceState?.invoice?.status === 'paid'
                     ? PeacockColors.ok
                     : PeacockColors.teal,
               }}
             >
-              <FileText
+              <Handshake
                 size={13}
                 color={
-                  invoiceState.can_create
+                  nextMobileStage.highlight
                     ? PeacockColors.onTeal
-                    : invoiceState.invoice?.status === 'paid'
+                    : invoiceState?.invoice?.status === 'paid'
                     ? PeacockColors.ok
                     : PeacockColors.teal
                 }
               />
               <Text
                 style={{
-                  color:
-                    invoiceState.can_create
-                      ? PeacockColors.onTeal
-                      : invoiceState.invoice?.status === 'paid'
-                      ? PeacockColors.ok
-                      : PeacockColors.teal,
+                  color: nextMobileStage.highlight
+                    ? PeacockColors.onTeal
+                    : invoiceState?.invoice?.status === 'paid'
+                    ? PeacockColors.ok
+                    : PeacockColors.teal,
                   fontSize: 11,
                   fontWeight: '700',
                 }}
               >
-                {invoiceState.invoice?.status === 'paid'
-                  ? 'Paid'
-                  : invoiceState.invoice?.status === 'sent'
-                  ? 'Invoiced'
-                  : 'Invoice'}
+                {nextMobileStage.label}
               </Text>
             </TouchableOpacity>
           ) : null}
         </View>
       </View>
+
+      {/* Single 1-Line 3-Step Workflow Strip */}
+      {terms ? (
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            paddingHorizontal: 12,
+            paddingVertical: 8,
+            backgroundColor: PeacockColors.surface,
+            borderBottomWidth: 1,
+            borderBottomColor: PeacockColors.line,
+            gap: 8,
+          }}
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
+            {(
+              [
+                { tab: 'terms' as MobileWorkspaceTab, label: '1.Terms', done: Boolean(terms.agreed), act: !terms.agreed },
+                { tab: 'delivery' as MobileWorkspaceTab, label: '2.Delivery', done: Boolean(delivery?.complete), act: Boolean(terms.agreed && !delivery?.complete) },
+                { tab: 'invoice' as MobileWorkspaceTab, label: '3.Invoice', done: invoiceState?.invoice?.status === 'paid', act: Boolean(delivery?.complete && invoiceState?.invoice?.status !== 'paid') },
+              ]
+            ).map((s, idx) => (
+              <TouchableOpacity
+                key={s.tab}
+                onPress={() => openWorkspace(s.tab)}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}
+              >
+                {idx > 0 ? <Text style={{ color: PeacockColors.muted, fontSize: 10 }}>→ </Text> : null}
+                <Text
+                  style={{
+                    color: s.done ? PeacockColors.ok : s.act ? PeacockColors.teal : PeacockColors.muted,
+                    fontSize: 11,
+                    fontWeight: s.act || s.done ? '700' : '500',
+                  }}
+                >
+                  {s.done ? '✓ ' : ''}
+                  {s.label}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          <TouchableOpacity
+            onPress={() => openWorkspace(nextMobileStage.tab)}
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 4,
+              paddingHorizontal: 8,
+              paddingVertical: 4,
+              borderRadius: 8,
+              backgroundColor: 'rgba(38, 189, 176, 0.14)',
+            }}
+          >
+            <FileText size={11} color={PeacockColors.teal} />
+            <Text style={{ color: PeacockColors.teal, fontSize: 11, fontWeight: '700' }}>Open</Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
 
       {/* Collapsible Shared Rate Card Drawer */}
       {hasRateCardContent(thread.shared_rate_card) && showSharedRates ? (
@@ -601,75 +650,6 @@ export default function ChatScreen() {
             compact
             title="Rate Card Shared at Application"
           />
-        </View>
-      ) : null}
-
-      {/* Collapsible Deal Terms Drawer */}
-      {terms && showTerms && activeOffer ? (
-        <View
-          style={{
-            backgroundColor: PeacockColors.surface,
-            padding: 14,
-            borderBottomWidth: 1,
-            borderBottomColor: PeacockColors.line,
-          }}
-        >
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <Handshake size={16} color={terms.agreed ? PeacockColors.ok : PeacockColors.teal} />
-              <Text style={{ color: PeacockColors.text, fontSize: 14, fontWeight: '700' }}>
-                {terms.agreed ? 'Agreed Deal Terms' : 'Current Offer'}
-              </Text>
-            </View>
-            <Text style={{ color: PeacockColors.gold, fontSize: 16, fontWeight: '800' }}>
-              {activeOffer.currency === 'INR' ? '₹' : `${activeOffer.currency} `}
-              {Number(activeOffer.fee).toLocaleString()}
-            </Text>
-          </View>
-
-          {activeOffer.deadline ? (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 4 }}>
-              <CalendarDays size={13} color={PeacockColors.muted} />
-              <Text style={{ color: PeacockColors.muted, fontSize: 12 }}>
-                Deadline: {new Date(activeOffer.deadline).toLocaleDateString()}
-              </Text>
-            </View>
-          ) : null}
-
-          {activeOffer.deliverables && activeOffer.deliverables.length > 0 ? (
-            <View style={{ marginTop: 8, gap: 4 }}>
-              {activeOffer.deliverables.map((d, i) => (
-                <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <Check size={12} color={PeacockColors.teal} />
-                  <Text style={{ color: PeacockColors.text, fontSize: 12 }}>{d}</Text>
-                </View>
-              ))}
-            </View>
-          ) : null}
-
-          {activeOffer.note ? (
-            <Text style={{ color: PeacockColors.muted, fontSize: 12, fontStyle: 'italic', marginTop: 6 }}>
-              &quot;{activeOffer.note}&quot;
-            </Text>
-          ) : null}
-
-          {terms.agreed ? (
-            <View style={{ marginTop: 10 }}>
-              <Button
-                title={
-                  invoiceState?.can_create
-                    ? 'Deliverables Verified — Send Invoice'
-                    : invoiceState?.invoice
-                    ? `View Deliverables & Invoice (${invoiceState.invoice.invoice_number})`
-                    : 'Verify Deliverables & Manage Invoice'
-                }
-                variant="outline"
-                size="sm"
-                icon={<FileText size={13} color={PeacockColors.teal} />}
-                onPress={() => setInvoiceModalOpen(true)}
-              />
-            </View>
-          ) : null}
         </View>
       ) : null}
 
@@ -931,12 +911,19 @@ export default function ChatScreen() {
       </Modal>
 
       <DealDeliveryInvoiceModal
-        visible={invoiceModalOpen}
-        onClose={() => setInvoiceModalOpen(false)}
+        visible={workspaceOpen}
+        initialTab={workspaceTab}
+        onClose={() => setWorkspaceOpen(false)}
         interestId={interestId}
         counterpartName={counterpart.name}
+        terms={terms ?? null}
         delivery={delivery ?? null}
         invoiceState={invoiceState ?? null}
+        onTermsChange={(nextTerms) => {
+          queryClient.setQueryData(['deal-terms', interestId], nextTerms);
+          queryClient.invalidateQueries({ queryKey: ['deal-delivery', interestId] });
+          queryClient.invalidateQueries({ queryKey: ['deal-invoice', interestId] });
+        }}
         onDeliveryChange={(nextDelivery) => {
           queryClient.setQueryData(['deal-delivery', interestId], nextDelivery);
           queryClient.invalidateQueries({ queryKey: ['deal-invoice', interestId] });

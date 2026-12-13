@@ -125,6 +125,12 @@ class Settings(BaseSettings):
     cors_origins: str = (
         "http://localhost:3000,"
         "http://127.0.0.1:3000,"
+        "http://localhost:8081,"
+        "http://127.0.0.1:8081,"
+        "http://localhost:8082,"
+        "http://127.0.0.1:8082,"
+        "http://localhost:19006,"
+        "http://127.0.0.1:19006,"
         "https://crewaa-m4pz.vercel.app,"
         "https://crewaa.in,"
         "https://www.crewaa.in"
@@ -132,7 +138,12 @@ class Settings(BaseSettings):
 
     @property
     def cors_origin_list(self) -> list[str]:
-        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+        origins: list[str] = []
+        for raw in self.cors_origins.split(","):
+            origin = raw.strip().strip("\"'").rstrip("/")
+            if origin:
+                origins.append(origin)
+        return origins
 
     # ------------------------------------------------------------------
     # Refresh-token cookie.

@@ -37,15 +37,27 @@ _error_tracking_enabled = init_error_tracking()
 
 app = FastAPI(title=settings.app_name)
 
-# Origins come from config (CORS_ORIGINS, comma-separated) so that adding an
-# environment is a config change rather than a code deploy.
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=settings.cors_origin_list,
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+
+def _cors_headers_for(request: Request) -> dict[str, str]:
+    """
+    Mirror CORSMiddleware headers for error responses built outside user_middleware.
+
+    FastAPI attaches `@app.exception_handler(Exception)` to Starlette's
+    `ServerErrorMiddleware`, which wraps outside `CORSMiddleware`. Without
+    these headers on the 500 fallback, browsers block the error response as a
+    CORS failure and hide the underlying 500 from the client.
+    """
+    origin = request.headers.get("origin")
+    if not origin:
+        return {}
+    allowed_origins = settings.cors_origin_list
+    if "*" not in allowed_origins and origin not in allowed_origins:
+        return {}
+    return {
+        "Access-Control-Allow-Origin": origin,
+        "Access-Control-Allow-Credentials": "true",
+        "Vary": "Origin",
+    }
 
 
 @app.middleware("http")
@@ -102,7 +114,24 @@ async def unhandled_exception_handler(request: Request, exc: Exception):
             "detail": "An unexpected error occurred. Please try again.",
             "request_id": request_id,
         },
+        headers={
+            "X-Request-ID": request_id,
+            **_cors_headers_for(request),
+        },
     )
+
+
+# Registered after `request_context` so CORSMiddleware sits outermost among
+# user_middleware (Starlette prepends each `add_middleware` call).
+# Origins come from config (CORS_ORIGINS, comma-separated) so that adding an
+# environment is a config change rather than a code deploy.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origin_list,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 
 @app.on_event("startup")
