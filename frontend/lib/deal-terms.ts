@@ -189,3 +189,150 @@ export async function getPublicReviews(userId: number): Promise<PublicReviews> {
   const res = await api.get(`/deals/reviews/user/${userId}`)
   return res.data
 }
+
+// ---------------------------------------------------------------------------
+// Invoicing (Direct creator-to-brand invoice after deliverable verification)
+// ---------------------------------------------------------------------------
+
+export interface InvoiceLineItem {
+  description: string
+  quantity: number
+  unit_price: string
+  amount: string
+}
+
+export interface InvoiceLineItemInput {
+  description: string
+  quantity: number
+  unit_price: string
+}
+
+export interface DealInvoice {
+  id: number
+  invoice_number: string
+  interest_id: number
+  offer_id: number
+  status: "sent" | "paid" | "cancelled"
+  is_mine: boolean
+
+  creator_name: string
+  creator_email: string
+  creator_location?: string | null
+  creator_tax_id?: string | null
+
+  brand_name: string
+  brand_email: string
+  brand_tax_id?: string | null
+
+  currency: string
+  line_items: InvoiceLineItem[]
+  subtotal: string
+  tax_rate_pct: string
+  tax_amount: string
+  total_amount: string
+
+  issue_date: string
+  due_date?: string | null
+  payment_terms?: string | null
+
+  payment_method: "upi" | "bank_transfer" | "other"
+  upi_id?: string | null
+  bank_account_name?: string | null
+  bank_account_number?: string | null
+  bank_ifsc?: string | null
+  bank_name?: string | null
+  notes?: string | null
+
+  payment_reference?: string | null
+  payment_note?: string | null
+
+  sent_at: string
+  paid_at?: string | null
+  cancelled_at?: string | null
+}
+
+export interface InvoicePrefill {
+  creator_name: string
+  creator_email: string
+  creator_location?: string | null
+  brand_name: string
+  brand_email: string
+  currency: string
+  agreed_fee: string
+  line_items: InvoiceLineItem[]
+  issue_date: string
+  due_date: string
+  payment_terms?: string | null
+}
+
+export interface InvoiceState {
+  offer_id?: number | null
+  delivery_complete: boolean
+  invoice?: DealInvoice | null
+  history: DealInvoice[]
+  prefill?: InvoicePrefill | null
+  can_create: boolean
+  can_mark_paid: boolean
+  can_cancel: boolean
+  blocked_reason?: string | null
+}
+
+export interface CreateInvoiceInput {
+  currency: string
+  line_items: InvoiceLineItemInput[]
+  tax_rate_pct: string
+  issue_date?: string | null
+  due_date?: string | null
+  payment_terms?: string | null
+  payment_method: "upi" | "bank_transfer" | "other"
+  upi_id?: string | null
+  bank_account_name?: string | null
+  bank_account_number?: string | null
+  bank_ifsc?: string | null
+  bank_name?: string | null
+  creator_location?: string | null
+  creator_tax_id?: string | null
+  brand_tax_id?: string | null
+  notes?: string | null
+}
+
+export async function getInvoiceState(interestId: number): Promise<InvoiceState> {
+  const res = await api.get(`/deals/${interestId}/invoice`)
+  return res.data
+}
+
+export async function createInvoice(
+  interestId: number,
+  data: CreateInvoiceInput
+): Promise<InvoiceState> {
+  const res = await api.post(`/deals/${interestId}/invoice`, data)
+  return res.data
+}
+
+export async function markInvoicePaid(
+  interestId: number,
+  invoiceId: number,
+  data: { payment_reference?: string | null; payment_note?: string | null }
+): Promise<InvoiceState> {
+  const res = await api.post(`/deals/${interestId}/invoice/${invoiceId}/mark-paid`, data)
+  return res.data
+}
+
+export async function cancelInvoice(
+  interestId: number,
+  invoiceId: number
+): Promise<InvoiceState> {
+  const res = await api.post(`/deals/${interestId}/invoice/${invoiceId}/cancel`)
+  return res.data
+}
+
+export async function fetchInvoicePdfBlob(
+  interestId: number,
+  invoiceId: number
+): Promise<Blob> {
+  const res = await api.get(`/deals/${interestId}/invoice/${invoiceId}/pdf`, {
+    responseType: "blob",
+  })
+  return res.data
+}
+

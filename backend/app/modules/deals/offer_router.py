@@ -22,9 +22,13 @@ creator never saw.
 """
 
 import json
-from datetime import datetime, timezone
+from collections import defaultdict
+from datetime import datetime, timedelta, timezone
+from decimal import Decimal, ROUND_HALF_UP
+from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.responses import Response
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -33,19 +37,24 @@ from app.common.dependencies import get_current_user, get_db
 from app.common.rate_limit import rate_limit_user
 from app.core.logging import logger
 from app.modules.deals.models import InterestStatus, OpportunityInterest
-from collections import defaultdict
 
 from app.modules.deals.deliveries import DealDelivery, DeliveryStatus, delivery_state
+from app.modules.deals.invoice_pdf import render_invoice_pdf
+from app.modules.deals.invoices import DealInvoice, InvoiceStatus, PaymentMethod
 from app.modules.deals.reviews import DealReview, is_revealed, summarise
 from app.modules.deals.offer_schemas import (
-    DealTerms, DeliveryOut, DeliveryState, OfferOut, ProposeOfferRequest,
+    CreateInvoiceRequest,
+    DealTerms, DeliveryOut, DeliveryState,
+    InvoiceLineItemOut, InvoiceOut, InvoicePrefill, InvoiceState,
+    MarkInvoicePaidRequest,
+    OfferOut, ProposeOfferRequest,
     ReviewDeliveryRequest, SubmitDeliveryRequest,
     PublicReviews, ReviewOut, ReviewState, SubmitReviewRequest,
 )
 from app.modules.deals.offers import DealOffer, OfferParty, OfferStatus
 from app.modules.notifications.models import NotificationKind
 from app.modules.notifications.service import counterpart_id, notify, thread_link
-from app.modules.users.models import User
+from app.modules.users.models import BrandProfile, CreatorProfile, User
 
 router = APIRouter(prefix="/deals", tags=["Deal terms"])
 
@@ -796,3 +805,529 @@ async def public_reviews(
         review_count=summary["review_count"],
         reviews=[_review_out(r) for r in visible],
     )
+
+
+# ===========================================================================
+# Invoicing (Direct creator-to-brand invoice after deliverable verification)
+# ===========================================================================
+
+_TWO_PLACES = Decimal("0.01")
+
+
+def _q2(val: Decimal) -> Decimal:
+    return val.quantize(_TWO_PLACES, rounding=ROUND_HALF_UP)
+
+
+async def _invoices(db: AsyncSession, interest_id: int) -> list[DealInvoice]:
+    return list((await db.execute(
+        select(DealInvoice)
+        .where(DealInvoice.interest_id == interest_id)
+        .order_by(DealInvoice.created_at.desc(), DealInvoice.id.desc())
+    )).scalars().all())
+
+
+def _invoice_out(inv: DealInvoice, viewer_id: int) -> InvoiceOut:
+    items: list[InvoiceLineItemOut] = []
+    for raw in inv.line_items or []:
+        qty = int(raw.get("quantity", 1))
+        unit_price = _q2(Decimal(str(raw.get("unit_price", "0"))))
+        amount = _q2(Decimal(str(raw.get("amount", unit_price * qty))))
+        items.append(
+            InvoiceLineItemOut(
+                description=str(raw.get("description", "")),
+                quantity=qty,
+                unit_price=unit_price,
+                amount=amount,
+            )
+        )
+
+    return InvoiceOut(
+        id=inv.id,
+        invoice_number=inv.invoice_number,
+        interest_id=inv.interest_id,
+        offer_id=inv.offer_id,
+        status=inv.status,
+        is_mine=inv.creator_id == viewer_id,
+        creator_name=inv.creator_name,
+        creator_email=inv.creator_email,
+        creator_location=inv.creator_location,
+        creator_tax_id=inv.creator_tax_id,
+        brand_name=inv.brand_name,
+        brand_email=inv.brand_email,
+        brand_tax_id=inv.brand_tax_id,
+        currency=inv.currency,
+        line_items=items,
+        subtotal=_q2(Decimal(str(inv.subtotal))),
+        tax_rate_pct=_q2(Decimal(str(inv.tax_rate_pct))),
+        tax_amount=_q2(Decimal(str(inv.tax_amount))),
+        total_amount=_q2(Decimal(str(inv.total_amount))),
+        issue_date=inv.issue_date,
+        due_date=inv.due_date,
+        payment_terms=inv.payment_terms,
+        payment_method=inv.payment_method,
+        upi_id=inv.upi_id,
+        bank_account_name=inv.bank_account_name,
+        bank_account_number=inv.bank_account_number,
+        bank_ifsc=inv.bank_ifsc,
+        bank_name=inv.bank_name,
+        notes=inv.notes,
+        payment_reference=inv.payment_reference,
+        payment_note=inv.payment_note,
+        sent_at=inv.sent_at,
+        paid_at=inv.paid_at,
+        cancelled_at=inv.cancelled_at,
+    )
+
+
+async def _load_party_snapshots(
+    db: AsyncSession, interest: OpportunityInterest
+) -> tuple[str, str, str | None, str, str]:
+    creator_user = (await db.execute(
+        select(User).where(User.id == interest.creator_id)
+    )).scalar_one_or_none()
+    brand_user = (await db.execute(
+        select(User).where(User.id == interest.brand_id)
+    )).scalar_one_or_none()
+    creator_profile = (await db.execute(
+        select(CreatorProfile).where(CreatorProfile.user_id == interest.creator_id)
+    )).scalar_one_or_none()
+    brand_profile = (await db.execute(
+        select(BrandProfile).where(BrandProfile.user_id == interest.brand_id)
+    )).scalar_one_or_none()
+
+    creator_name = (
+        (creator_profile.full_name if creator_profile and creator_profile.full_name else None)
+        or (creator_user.email.split("@")[0] if creator_user else "Creator")
+    )
+    creator_email = creator_user.email if creator_user else ""
+    creator_location = creator_profile.location if creator_profile else None
+
+    brand_name = (
+        (brand_profile.brand_name if brand_profile and brand_profile.brand_name else None)
+        or (brand_user.email.split("@")[0] if brand_user else "Brand")
+    )
+    brand_email = brand_user.email if brand_user else ""
+
+    return creator_name, creator_email, creator_location, brand_name, brand_email
+
+
+async def _build_invoice_state(
+    db: AsyncSession,
+    interest: OpportunityInterest,
+    viewer_id: int,
+) -> InvoiceState:
+    offer = await _agreed_offer(db, interest.id)
+    is_creator = viewer_id == interest.creator_id
+
+    if offer is None:
+        return InvoiceState(
+            offer_id=None,
+            delivery_complete=False,
+            blocked_reason="Agree on deal terms before invoicing.",
+        )
+
+    submissions = await _submissions(db, offer.id)
+    delivery_complete = delivery_state(
+        _safe_list(offer.deliverables), submissions
+    )["complete"]
+
+    all_invoices = await _invoices(db, interest.id)
+    offer_invoices = [inv for inv in all_invoices if inv.offer_id == offer.id]
+    active = next(
+        (inv for inv in offer_invoices if inv.status != InvoiceStatus.CANCELLED),
+        None,
+    )
+    history = [
+        _invoice_out(inv, viewer_id)
+        for inv in offer_invoices
+        if active is None or inv.id != active.id
+    ]
+
+    prefill: InvoicePrefill | None = None
+    if is_creator and active is None:
+        (
+            creator_name,
+            creator_email,
+            creator_location,
+            brand_name,
+            brand_email,
+        ) = await _load_party_snapshots(db, interest)
+        agreed_fee = _q2(Decimal(str(offer.fee)))
+        agreed_deliverables = _safe_list(offer.deliverables)
+        desc = (
+            f"Campaign Deliverables: {', '.join(agreed_deliverables)}"
+            if agreed_deliverables
+            else "Creator Collaboration Deliverables"
+        )
+        today = datetime.now(timezone.utc).date()
+        prefill = InvoicePrefill(
+            creator_name=creator_name,
+            creator_email=creator_email,
+            creator_location=creator_location,
+            brand_name=brand_name,
+            brand_email=brand_email,
+            currency=offer.currency or "INR",
+            agreed_fee=agreed_fee,
+            line_items=[
+                InvoiceLineItemOut(
+                    description=desc[:300],
+                    quantity=1,
+                    unit_price=agreed_fee,
+                    amount=agreed_fee,
+                )
+            ],
+            issue_date=today,
+            due_date=today + timedelta(days=7),
+            payment_terms=offer.note or "Payment due within 7 days of deliverable verification.",
+        )
+
+    blocked_reason: str | None = None
+    if not delivery_complete:
+        blocked_reason = (
+            "All agreed deliverables must be verified by the brand before sending an invoice."
+        )
+
+    return InvoiceState(
+        offer_id=offer.id,
+        delivery_complete=delivery_complete,
+        invoice=_invoice_out(active, viewer_id) if active else None,
+        history=history,
+        prefill=prefill,
+        can_create=is_creator and delivery_complete and active is None,
+        can_mark_paid=(not is_creator) and active is not None and active.status == InvoiceStatus.SENT,
+        can_cancel=is_creator and active is not None and active.status == InvoiceStatus.SENT,
+        blocked_reason=blocked_reason,
+    )
+
+
+@router.get("/{interest_id}/invoice", response_model=InvoiceState)
+async def get_invoice_state(
+    interest_id: int,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Invoice status, prefill details (for creator), and history for one deal."""
+    interest = await _party_interest(db, current_user.id, interest_id)
+    return await _build_invoice_state(db, interest, current_user.id)
+
+
+@router.post(
+    "/{interest_id}/invoice",
+    response_model=InvoiceState,
+    status_code=201,
+    dependencies=[rate_limit_user(30, 3600, "create_invoice")],
+)
+async def create_and_send_invoice(
+    interest_id: int,
+    data: CreateInvoiceRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """
+    Creator sends a direct invoice to the brand once all agreed deliverables
+    have been verified and approved by the brand.
+    """
+    interest = await _party_interest(db, current_user.id, interest_id)
+    if current_user.id != interest.creator_id:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            "Only the creator can create and send an invoice.",
+        )
+
+    offer = await _agreed_offer(db, interest_id)
+    if offer is None:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            "Agree on deal terms before sending an invoice.",
+        )
+
+    if not await _delivery_is_complete(db, interest_id):
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            "All agreed deliverables must be verified by the brand before sending an invoice.",
+        )
+
+    method = data.payment_method.strip().lower()
+    if method not in PaymentMethod.VALID:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            "payment_method must be 'upi', 'bank_transfer', or 'other'.",
+        )
+
+    upi_id = (data.upi_id or "").strip() or None
+    bank_account_name = (data.bank_account_name or "").strip() or None
+    bank_account_number = (data.bank_account_number or "").strip() or None
+    bank_ifsc = (data.bank_ifsc or "").strip().upper() or None
+    bank_name = (data.bank_name or "").strip() or None
+    notes = (data.notes or "").strip() or None
+
+    if method == PaymentMethod.UPI and not upi_id:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            "Enter your UPI ID to receive UPI payments.",
+        )
+    if method == PaymentMethod.BANK_TRANSFER and (
+        not bank_account_name or not bank_account_number or not bank_ifsc
+    ):
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            "Enter account holder name, account number, and IFSC for bank transfer.",
+        )
+    if method == PaymentMethod.OTHER and not (notes or data.payment_terms):
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            "Provide payment instructions in payment terms or notes.",
+        )
+
+    serialized_items: list[dict] = []
+    subtotal = Decimal("0.00")
+    for item in data.line_items:
+        unit_price = _q2(item.unit_price)
+        amount = _q2(unit_price * item.quantity)
+        subtotal += amount
+        serialized_items.append(
+            {
+                "description": item.description.strip(),
+                "quantity": item.quantity,
+                "unit_price": str(unit_price),
+                "amount": str(amount),
+            }
+        )
+
+    tax_rate = _q2(data.tax_rate_pct)
+    tax_amount = _q2(subtotal * tax_rate / Decimal("100"))
+    total_amount = _q2(subtotal + tax_amount)
+
+    (
+        creator_name,
+        creator_email,
+        default_location,
+        brand_name,
+        brand_email,
+    ) = await _load_party_snapshots(db, interest)
+
+    now = datetime.now(timezone.utc)
+    issue_date = data.issue_date or now.date()
+    if data.due_date and data.due_date < issue_date:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            "Due date cannot be earlier than issue date.",
+        )
+
+    invoice = DealInvoice(
+        invoice_number=f"PENDING-{uuid4().hex[:12]}",
+        interest_id=interest.id,
+        offer_id=offer.id,
+        creator_id=interest.creator_id,
+        brand_id=interest.brand_id,
+        creator_name=creator_name,
+        creator_email=creator_email,
+        creator_location=(data.creator_location or default_location or "").strip() or None,
+        creator_tax_id=(data.creator_tax_id or "").strip().upper() or None,
+        brand_name=brand_name,
+        brand_email=brand_email,
+        brand_tax_id=(data.brand_tax_id or "").strip().upper() or None,
+        currency=(data.currency or offer.currency or "INR").strip().upper(),
+        line_items=serialized_items,
+        subtotal=subtotal,
+        tax_rate_pct=tax_rate,
+        tax_amount=tax_amount,
+        total_amount=total_amount,
+        issue_date=issue_date,
+        due_date=data.due_date,
+        payment_terms=(data.payment_terms or "").strip() or None,
+        payment_method=method,
+        upi_id=upi_id,
+        bank_account_name=bank_account_name,
+        bank_account_number=bank_account_number,
+        bank_ifsc=bank_ifsc,
+        bank_name=bank_name,
+        notes=notes,
+        status=InvoiceStatus.SENT,
+        sent_at=now,
+    )
+
+    try:
+        db.add(invoice)
+        await db.flush()
+        invoice.invoice_number = f"INV-{now.year}-{invoice.id:05d}"
+
+        await notify(
+            db,
+            user_id=interest.brand_id,
+            kind=NotificationKind.INVOICE,
+            title=f"Invoice {invoice.invoice_number} received",
+            body=(
+                f"{creator_name} sent invoice {invoice.invoice_number} for "
+                f"{invoice.currency} {total_amount} after deliverable verification."
+            ),
+            link=thread_link(interest_id),
+            interest_id=interest_id,
+        )
+        await db.commit()
+    except IntegrityError:
+        await db.rollback()
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "An active invoice already exists for this deal. Cancel it first to send a revised invoice.",
+        )
+
+    logger.info(
+        "Creator {} sent invoice {} ({} {}) on interest {}",
+        current_user.id,
+        invoice.invoice_number,
+        invoice.currency,
+        total_amount,
+        interest_id,
+    )
+
+    return await _build_invoice_state(db, interest, current_user.id)
+
+
+@router.post(
+    "/{interest_id}/invoice/{invoice_id}/mark-paid",
+    response_model=InvoiceState,
+)
+async def mark_invoice_paid(
+    interest_id: int,
+    invoice_id: int,
+    data: MarkInvoicePaidRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Brand records direct payment confirmation (UTR / reference) for a sent invoice."""
+    interest = await _party_interest(db, current_user.id, interest_id)
+    if current_user.id != interest.brand_id:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            "Only the brand can mark an invoice as paid.",
+        )
+
+    invoice = (await db.execute(
+        select(DealInvoice).where(
+            DealInvoice.id == invoice_id,
+            DealInvoice.interest_id == interest_id,
+        )
+    )).scalar()
+
+    if invoice is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Invoice not found")
+
+    if invoice.status != InvoiceStatus.SENT:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            f"Only a sent invoice can be marked as paid (currently {invoice.status}).",
+        )
+
+    now = datetime.now(timezone.utc)
+    invoice.status = InvoiceStatus.PAID
+    invoice.paid_at = now
+    invoice.paid_by_id = current_user.id
+    invoice.payment_reference = (data.payment_reference or "").strip() or None
+    invoice.payment_note = (data.payment_note or "").strip() or None
+
+    ref_text = f" (Ref: {invoice.payment_reference})" if invoice.payment_reference else ""
+    await notify(
+        db,
+        user_id=interest.creator_id,
+        kind=NotificationKind.INVOICE,
+        title=f"Invoice {invoice.invoice_number} marked paid",
+        body=(
+            f"{invoice.brand_name} recorded payment for {invoice.invoice_number} "
+            f"({invoice.currency} {invoice.total_amount}){ref_text}."
+        ),
+        link=thread_link(interest_id),
+        interest_id=interest_id,
+    )
+    await db.commit()
+
+    logger.info(
+        "Brand {} marked invoice {} paid on interest {}",
+        current_user.id,
+        invoice.invoice_number,
+        interest_id,
+    )
+
+    return await _build_invoice_state(db, interest, current_user.id)
+
+
+@router.post(
+    "/{interest_id}/invoice/{invoice_id}/cancel",
+    response_model=InvoiceState,
+)
+async def cancel_invoice(
+    interest_id: int,
+    invoice_id: int,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Creator withdraws an unpaid invoice so they can issue a corrected one."""
+    interest = await _party_interest(db, current_user.id, interest_id)
+    if current_user.id != interest.creator_id:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            "Only the creator can cancel an invoice.",
+        )
+
+    invoice = (await db.execute(
+        select(DealInvoice).where(
+            DealInvoice.id == invoice_id,
+            DealInvoice.interest_id == interest_id,
+        )
+    )).scalar()
+
+    if invoice is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Invoice not found")
+
+    if invoice.status != InvoiceStatus.SENT:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            f"Only an unpaid sent invoice can be cancelled (currently {invoice.status}).",
+        )
+
+    invoice.status = InvoiceStatus.CANCELLED
+    invoice.cancelled_at = datetime.now(timezone.utc)
+
+    await notify(
+        db,
+        user_id=interest.brand_id,
+        kind=NotificationKind.INVOICE,
+        title=f"Invoice {invoice.invoice_number} cancelled",
+        body=f"{invoice.creator_name} cancelled invoice {invoice.invoice_number}.",
+        link=thread_link(interest_id),
+        interest_id=interest_id,
+    )
+    await db.commit()
+
+    return await _build_invoice_state(db, interest, current_user.id)
+
+
+@router.get("/{interest_id}/invoice/{invoice_id}/pdf")
+async def download_invoice_pdf(
+    interest_id: int,
+    invoice_id: int,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Download an authenticated PDF copy of a deal invoice."""
+    await _party_interest(db, current_user.id, interest_id)
+    invoice = (await db.execute(
+        select(DealInvoice).where(
+            DealInvoice.id == invoice_id,
+            DealInvoice.interest_id == interest_id,
+        )
+    )).scalar()
+
+    if invoice is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Invoice not found")
+
+    pdf_bytes = render_invoice_pdf(invoice)
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'attachment; filename="{invoice.invoice_number}.pdf"'
+        },
+    )
+
+

@@ -22,6 +22,7 @@ import {
   CalendarDays,
   Check,
   Edit3,
+  FileText,
   Handshake,
   IndianRupee,
   Send,
@@ -29,14 +30,16 @@ import {
   X,
 } from 'lucide-react-native';
 import { api } from '../lib/api';
+import { getDelivery, getInvoiceState } from '../lib/deals';
 import { getThread, markRead, sendMessage } from '../lib/messages';
 import { useAuth } from '../lib/auth-context';
 import { Button } from '../components/ui/Button';
+import { DealDeliveryInvoiceModal } from '../components/ui/InvoiceModal';
 import { RateCardView } from '../components/ui/RateCardView';
 import { RateCardEditor } from '../components/ui/RateCardEditor';
 import { EMPTY_RATE_CARD, hasRateCardContent, updateCreatorRateCard } from '../lib/rate-card';
 import { PeacockColors } from '../constants/Colors';
-import { DealTerms, MessageOut, RateCard, ThreadDetail } from '../types';
+import { DealTerms, DeliveryState, InvoiceState, MessageOut, RateCard, ThreadDetail } from '../types';
 
 export default function ChatScreen() {
   const router = useRouter();
@@ -55,6 +58,7 @@ export default function ChatScreen() {
   const [draftRateCard, setDraftRateCard] = useState<RateCard>(EMPTY_RATE_CARD);
   const [rateCardNote, setRateCardNote] = useState('');
   const [savingRateCard, setSavingRateCard] = useState(false);
+  const [invoiceModalOpen, setInvoiceModalOpen] = useState(false);
   const [isKeyboardVisible, setIsKeyboardVisible] = useState(false);
   const flatListRef = useRef<FlatList>(null);
   const isCreator = user?.role === 'INFLUENCER';
@@ -100,13 +104,37 @@ export default function ChatScreen() {
     refetchInterval: 4000,
   });
 
-  // Query deal terms if available
+  // Query deal terms, deliverables, and invoice state
   const { data: terms } = useQuery<DealTerms | null>({
     queryKey: ['deal-terms', interestId],
     queryFn: async () => {
       try {
         const res = await api.get<DealTerms>(`/deals/${interestId}/terms`);
         return res.data;
+      } catch {
+        return null;
+      }
+    },
+    enabled: Number.isInteger(interestId) && interestId > 0 && !!user,
+  });
+
+  const { data: delivery } = useQuery<DeliveryState | null>({
+    queryKey: ['deal-delivery', interestId],
+    queryFn: async () => {
+      try {
+        return await getDelivery(interestId);
+      } catch {
+        return null;
+      }
+    },
+    enabled: Number.isInteger(interestId) && interestId > 0 && !!user,
+  });
+
+  const { data: invoiceState } = useQuery<InvoiceState | null>({
+    queryKey: ['deal-invoice', interestId],
+    queryFn: async () => {
+      try {
+        return await getInvoiceState(interestId);
       } catch {
         return null;
       }
@@ -500,6 +528,61 @@ export default function ChatScreen() {
               </Text>
             </TouchableOpacity>
           ) : null}
+
+          {terms?.agreed && invoiceState ? (
+            <TouchableOpacity
+              activeOpacity={0.8}
+              onPress={() => setInvoiceModalOpen(true)}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 4,
+                paddingHorizontal: 9,
+                paddingVertical: 6,
+                borderRadius: 10,
+                backgroundColor:
+                  invoiceState.invoice?.status === 'paid'
+                    ? 'rgba(134, 211, 107, 0.2)'
+                    : invoiceState.can_create
+                    ? PeacockColors.teal
+                    : 'rgba(38, 189, 176, 0.15)',
+                borderWidth: 1,
+                borderColor:
+                  invoiceState.invoice?.status === 'paid'
+                    ? PeacockColors.ok
+                    : PeacockColors.teal,
+              }}
+            >
+              <FileText
+                size={13}
+                color={
+                  invoiceState.can_create
+                    ? PeacockColors.onTeal
+                    : invoiceState.invoice?.status === 'paid'
+                    ? PeacockColors.ok
+                    : PeacockColors.teal
+                }
+              />
+              <Text
+                style={{
+                  color:
+                    invoiceState.can_create
+                      ? PeacockColors.onTeal
+                      : invoiceState.invoice?.status === 'paid'
+                      ? PeacockColors.ok
+                      : PeacockColors.teal,
+                  fontSize: 11,
+                  fontWeight: '700',
+                }}
+              >
+                {invoiceState.invoice?.status === 'paid'
+                  ? 'Paid'
+                  : invoiceState.invoice?.status === 'sent'
+                  ? 'Invoiced'
+                  : 'Invoice'}
+              </Text>
+            </TouchableOpacity>
+          ) : null}
         </View>
       </View>
 
@@ -568,6 +651,24 @@ export default function ChatScreen() {
             <Text style={{ color: PeacockColors.muted, fontSize: 12, fontStyle: 'italic', marginTop: 6 }}>
               &quot;{activeOffer.note}&quot;
             </Text>
+          ) : null}
+
+          {terms.agreed ? (
+            <View style={{ marginTop: 10 }}>
+              <Button
+                title={
+                  invoiceState?.can_create
+                    ? 'Deliverables Verified — Send Invoice'
+                    : invoiceState?.invoice
+                    ? `View Deliverables & Invoice (${invoiceState.invoice.invoice_number})`
+                    : 'Verify Deliverables & Manage Invoice'
+                }
+                variant="outline"
+                size="sm"
+                icon={<FileText size={13} color={PeacockColors.teal} />}
+                onPress={() => setInvoiceModalOpen(true)}
+              />
+            </View>
           ) : null}
         </View>
       ) : null}
@@ -828,6 +929,22 @@ export default function ChatScreen() {
           </View>
         </KeyboardAvoidingView>
       </Modal>
+
+      <DealDeliveryInvoiceModal
+        visible={invoiceModalOpen}
+        onClose={() => setInvoiceModalOpen(false)}
+        interestId={interestId}
+        counterpartName={counterpart.name}
+        delivery={delivery ?? null}
+        invoiceState={invoiceState ?? null}
+        onDeliveryChange={(nextDelivery) => {
+          queryClient.setQueryData(['deal-delivery', interestId], nextDelivery);
+          queryClient.invalidateQueries({ queryKey: ['deal-invoice', interestId] });
+        }}
+        onInvoiceChange={(nextInvoice) => {
+          queryClient.setQueryData(['deal-invoice', interestId], nextInvoice);
+        }}
+      />
     </View>
   );
 }

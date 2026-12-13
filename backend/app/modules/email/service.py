@@ -41,6 +41,7 @@ CATEGORY_FOR_KIND = {
     "interest": EmailCategory.DEALS,
     "offer": EmailCategory.DEALS,
     "delivery": EmailCategory.DEALS,
+    "invoice": EmailCategory.DEALS,
     "review": EmailCategory.DEALS,
     "crew": EmailCategory.CREW,
     "waitlist": EmailCategory.TRANSACTIONAL,
@@ -51,6 +52,7 @@ CTA_FOR_KIND = {
     "interest": "See who's interested",
     "offer": "Open the deal",
     "delivery": "Open the deal",
+    "invoice": "View invoice",
     "review": "Leave your review",
     "crew": "Open your request",
 }

@@ -35,6 +35,7 @@ class NotificationKind:
     MESSAGE = "message"
     OFFER = "offer"
     DELIVERY = "delivery"
+    INVOICE = "invoice"
     REVIEW = "review"
     #: A creator expressed interest in a brand's opportunity (V3 Phase 4).
     INTEREST = "interest"

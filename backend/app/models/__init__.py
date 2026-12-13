@@ -6,6 +6,7 @@ from app.modules.scraping.models import ScrapeJob
 from app.modules.deals.models import OpportunityInterest
 from app.modules.deals.offers import DealOffer
 from app.modules.deals.deliveries import DealDelivery
+from app.modules.deals.invoices import DealInvoice
 from app.modules.deals.reviews import DealReview
 from app.modules.campaigns.models import Campaign
 from app.modules.messaging.models import Message

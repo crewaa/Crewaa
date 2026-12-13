@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react"
 import { useParams, useRouter } from "next/navigation"
-import { ArrowLeft, Handshake, IndianRupee, Loader2, Pencil, Send, User, X } from "lucide-react"
+import { ArrowLeft, FileText, Handshake, IndianRupee, Loader2, Pencil, Send, User, X } from "lucide-react"
 
 import { getThread, markRead, sendMessage, ThreadDetail } from "@/lib/messages"
 import { getSafeImageUrl } from "@/lib/images"
@@ -16,10 +16,12 @@ import {
 import RateCardView from "@/components/dashboard/rate-card-view"
 import RateCardEditor from "@/components/dashboard/rate-card-editor"
 import {
-  DealTerms, DeliveryState, ReviewState, getDelivery, getReviews, getTerms,
+  DealTerms, DeliveryState, InvoiceState, ReviewState,
+  getDelivery, getInvoiceState, getReviews, getTerms,
 } from "@/lib/deal-terms"
 import DealTermsPanel from "@/components/dashboard/deal-terms-panel"
 import DeliveryPanel from "@/components/dashboard/delivery-panel"
+import InvoicePanel from "@/components/dashboard/invoice-panel"
 import SafetyMenu, { DisputeBanner } from "@/components/dashboard/safety-menu"
 import { BlockState, Dispute, listDisputes } from "@/lib/trust"
 import { errorMessage } from "@/lib/types"
@@ -54,6 +56,8 @@ export default function ThreadPage() {
   const [savingRateCard, setSavingRateCard] = useState(false)
   const [delivery, setDelivery] = useState<DeliveryState | null>(null)
   const [reviews, setReviews] = useState<ReviewState | null>(null)
+  const [invoiceState, setInvoiceState] = useState<InvoiceState | null>(null)
+  const [invoiceModalOpen, setInvoiceModalOpen] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
   const [draft, setDraft] = useState("")
@@ -70,11 +74,12 @@ export default function ThreadPage() {
         // All in flight at once — they render together, so serialising them
         // only adds round trips. Each deal panel is secondary: a failure in any
         // of them must not blank the conversation.
-        const [data, dealTerms, dealDelivery, dealReviews] = await Promise.all([
+        const [data, dealTerms, dealDelivery, dealReviews, dealInvoice] = await Promise.all([
           getThread(interestId),
           getTerms(interestId).catch(() => null),
           getDelivery(interestId).catch(() => null),
           getReviews(interestId).catch(() => null),
+          getInvoiceState(interestId).catch(() => null),
         ])
         if (!cancelled) {
           setThread(data)
@@ -84,6 +89,7 @@ export default function ThreadPage() {
           setTerms(dealTerms)
           setDelivery(dealDelivery)
           setReviews(dealReviews)
+          setInvoiceState(dealInvoice)
         }
         // Best-effort — an unread badge that doesn't clear is a cosmetic
         // issue, not one worth blocking the page load over.
@@ -336,6 +342,33 @@ export default function ThreadPage() {
                   </button>
                 )}
 
+                {terms?.agreed && invoiceState && (
+                  <button
+                    type="button"
+                    onClick={() => setInvoiceModalOpen(true)}
+                    className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 sm:px-3 py-1.5 text-xs font-semibold transition shadow-sm cursor-pointer ${
+                      invoiceState.invoice?.status === "paid"
+                        ? "border border-emerald-500/35 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25"
+                        : invoiceState.invoice?.status === "sent"
+                        ? "border border-amber-500/35 bg-amber-500/15 text-amber-300 hover:bg-amber-500/25"
+                        : invoiceState.can_create
+                        ? "bg-peacock-teal text-peacock-on-teal hover:brightness-110"
+                        : "border border-white/10 bg-white/5 text-gray-300 hover:bg-white/10"
+                    }`}
+                  >
+                    <FileText className="h-3.5 w-3.5" />
+                    <span className="hidden sm:inline">
+                      {invoiceState.invoice?.status === "paid"
+                        ? "Invoice Paid"
+                        : invoiceState.invoice?.status === "sent"
+                        ? "Invoice Sent"
+                        : invoiceState.can_create
+                        ? "Send Invoice"
+                        : "Invoice"}
+                    </span>
+                  </button>
+                )}
+
                 <SafetyMenu
                   interestId={interestId}
                   counterpartName={thread.counterpart.name}
@@ -359,15 +392,63 @@ export default function ThreadPage() {
               </div>
             )}
 
+            {/* Deliverables submission / review prompt banner when terms agreed */}
+            {terms?.agreed && delivery && !delivery.complete && (delivery.can_submit || delivery.can_review) && (
+              <div className="shrink-0 mb-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/15 bg-white/[0.04] px-3.5 py-2 text-xs">
+                <span className="text-gray-200">
+                  {delivery.can_review
+                    ? "Deliverables submitted — verify & approve to unlock invoicing."
+                    : "Terms agreed — submit your deliverable links for brand verification."}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowTerms(true)}
+                  className="inline-flex items-center gap-1 rounded-lg bg-peacock-teal px-3 py-1 font-semibold text-peacock-on-teal hover:brightness-110 transition cursor-pointer"
+                >
+                  {delivery.can_review ? "Review Deliverables →" : "Add Delivery →"}
+                </button>
+              </div>
+            )}
+
+            {/* Deliverables-verified / Invoice status strip */}
+            {terms?.agreed && invoiceState && (invoiceState.can_create || invoiceState.invoice) && (
+              <div className="shrink-0 mb-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-peacock-teal/25 bg-peacock-teal/[0.07] px-3.5 py-2 text-xs">
+                <div className="text-gray-200">
+                  {invoiceState.invoice?.status === "paid" ? (
+                    <span>
+                      Invoice <strong className="text-white">{invoiceState.invoice.invoice_number}</strong> marked paid.
+                    </span>
+                  ) : invoiceState.invoice?.status === "sent" ? (
+                    <span>
+                      Invoice <strong className="text-white">{invoiceState.invoice.invoice_number}</strong> sent — awaiting payment.
+                    </span>
+                  ) : (
+                    <span>
+                      All deliverables verified by brand! You can now send a direct invoice for payment.
+                    </span>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setInvoiceModalOpen(true)}
+                  className="inline-flex items-center gap-1 rounded-lg bg-peacock-teal px-3 py-1 font-semibold text-peacock-on-teal hover:brightness-110 transition cursor-pointer"
+                >
+                  <FileText className="h-3.5 w-3.5" />
+                  {invoiceState.invoice ? "Open Invoice" : "Send Invoice →"}
+                </button>
+              </div>
+            )}
+
             {/* Expandable Deal Terms Drawer */}
             {terms && showTerms && (
-              <div className="shrink-0 mb-3 max-h-60 sm:max-h-72 overflow-y-auto rounded-2xl border border-white/10 bg-peacock-surface/95 p-3 sm:p-4 shadow-xl backdrop-blur-md animate-in slide-in-from-top-2 duration-150">
+              <div className="shrink-0 mb-3 max-h-[60vh] overflow-y-auto rounded-2xl border border-white/10 bg-peacock-surface/95 p-3 sm:p-4 shadow-xl backdrop-blur-md animate-in slide-in-from-top-2 duration-150">
                 <DealTermsPanel
                   interestId={interestId}
                   terms={terms}
                   onChange={(next) => {
                     setTerms(next)
                     getDelivery(interestId).then(setDelivery).catch(() => {})
+                    getInvoiceState(interestId).then(setInvoiceState).catch(() => {})
                   }}
                   counterpartName={thread.counterpart.name}
                 />
@@ -377,8 +458,21 @@ export default function ThreadPage() {
                       interestId={interestId}
                       delivery={delivery}
                       reviews={reviews}
-                      onDeliveryChange={setDelivery}
+                      onDeliveryChange={(nextDelivery) => {
+                        setDelivery(nextDelivery)
+                        getInvoiceState(interestId).then(setInvoiceState).catch(() => {})
+                      }}
                       onReviewsChange={setReviews}
+                      counterpartName={thread.counterpart.name}
+                    />
+                  </div>
+                )}
+                {invoiceState && (
+                  <div className="mt-4">
+                    <InvoicePanel
+                      interestId={interestId}
+                      invoiceState={invoiceState}
+                      onChange={setInvoiceState}
                       counterpartName={thread.counterpart.name}
                     />
                   </div>
@@ -592,6 +686,45 @@ export default function ThreadPage() {
                 Send Commercial Rate Card
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Direct Invoice Modal */}
+      {invoiceModalOpen && invoiceState && thread && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setInvoiceModalOpen(false)
+          }}
+        >
+          <div className="relative w-full max-w-3xl max-h-[92vh] overflow-y-auto rounded-2xl border border-white/15 bg-gradient-to-b from-peacock-surface to-peacock-deep p-5 sm:p-6 shadow-2xl space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 className="text-xl font-bold font-display text-white flex items-center gap-2">
+                  <FileText className="h-5 w-5 text-peacock-teal" />
+                  Deal Invoice
+                </h2>
+                <p className="text-xs text-gray-400 mt-0.5">
+                  Direct billing between creator and brand after deliverable verification.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setInvoiceModalOpen(false)}
+                className="rounded-lg p-1.5 text-gray-400 hover:bg-white/10 hover:text-white transition cursor-pointer"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <InvoicePanel
+              interestId={interestId}
+              invoiceState={invoiceState}
+              onChange={setInvoiceState}
+              counterpartName={thread.counterpart.name}
+            />
           </div>
         </div>
       )}

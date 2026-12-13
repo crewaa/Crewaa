@@ -257,6 +257,101 @@ export interface DealTerms {
   can_withdraw: boolean;
 }
 
+export interface Delivery {
+  id: number;
+  label: string;
+  url: string;
+  note?: string | null;
+  status: 'submitted' | 'approved' | 'changes_requested' | 'superseded';
+  feedback?: string | null;
+  submitted_by_id: number;
+  is_mine: boolean;
+  supersedes_id?: number | null;
+  created_at: string;
+  reviewed_at?: string | null;
+}
+
+export interface DeliveryState {
+  offer_id?: number | null;
+  complete: boolean;
+  outstanding: string[];
+  approved_count: number;
+  expected_count: number;
+  submissions: Delivery[];
+  can_submit: boolean;
+  can_review: boolean;
+}
+
+export interface InvoiceLineItem {
+  description: string;
+  quantity: number;
+  unit_price: string;
+  amount: string;
+}
+
+export interface DealInvoice {
+  id: number;
+  invoice_number: string;
+  interest_id: number;
+  offer_id: number;
+  status: 'sent' | 'paid' | 'cancelled';
+  is_mine: boolean;
+  creator_name: string;
+  creator_email: string;
+  creator_location?: string | null;
+  creator_tax_id?: string | null;
+  brand_name: string;
+  brand_email: string;
+  brand_tax_id?: string | null;
+  currency: string;
+  line_items: InvoiceLineItem[];
+  subtotal: string;
+  tax_rate_pct: string;
+  tax_amount: string;
+  total_amount: string;
+  issue_date: string;
+  due_date?: string | null;
+  payment_terms?: string | null;
+  payment_method: 'upi' | 'bank_transfer' | 'other';
+  upi_id?: string | null;
+  bank_account_name?: string | null;
+  bank_account_number?: string | null;
+  bank_ifsc?: string | null;
+  bank_name?: string | null;
+  notes?: string | null;
+  payment_reference?: string | null;
+  payment_note?: string | null;
+  sent_at: string;
+  paid_at?: string | null;
+  cancelled_at?: string | null;
+}
+
+export interface InvoicePrefill {
+  creator_name: string;
+  creator_email: string;
+  creator_location?: string | null;
+  brand_name: string;
+  brand_email: string;
+  currency: string;
+  agreed_fee: string;
+  line_items: InvoiceLineItem[];
+  issue_date: string;
+  due_date: string;
+  payment_terms?: string | null;
+}
+
+export interface InvoiceState {
+  offer_id?: number | null;
+  delivery_complete: boolean;
+  invoice?: DealInvoice | null;
+  history: DealInvoice[];
+  prefill?: InvoicePrefill | null;
+  can_create: boolean;
+  can_mark_paid: boolean;
+  can_cancel: boolean;
+  blocked_reason?: string | null;
+}
+
 export interface Counterpart {
   user_id: number;
   name: string;
