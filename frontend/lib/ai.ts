@@ -1,5 +1,6 @@
 import { api } from "./axios"
 import type { AuthenticitySummary } from "./authenticity"
+import { RateCard, normalizeRateCardPayload } from "./rate-card"
 
 /**
  * Rank creators for a campaign.
@@ -106,10 +107,16 @@ export async function getCachedCreatorSummary() {
   return res.data
 }
 
-export async function expressInterest(opportunityId: string, message?: string) {
+export async function expressInterest(
+  opportunityId: string,
+  message?: string,
+  options?: { include_rate_card?: boolean; rate_card?: RateCard | null }
+) {
   const res = await api.post("/ai/opportunities/interest", {
     opportunity_id: opportunityId,
     message,
+    include_rate_card: options?.include_rate_card ?? false,
+    rate_card: options?.rate_card ? normalizeRateCardPayload(options.rate_card) : undefined,
   })
   return res.data
 }
@@ -141,6 +148,7 @@ export interface InterestedCreator {
   engagement_rate?: number | null
   authenticity?: AuthenticitySummary | null
   message?: string | null
+  rate_card?: RateCard | null
   campaign_id?: number | null
   campaign_name?: string | null
   campaign_type?: string | null
@@ -180,6 +188,7 @@ export interface CreatorProfileForBrand {
   engagement_rate: number | null
   is_verified: boolean | null
   authenticity: AuthenticitySummary | null
+  rate_card?: RateCard | null
 }
 
 export async function getCreatorForBrand(creatorId: number): Promise<CreatorProfileForBrand> {

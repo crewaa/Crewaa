@@ -28,10 +28,12 @@ import { getCreatorForBrand, type CreatorProfileForBrand } from "@/lib/ai"
 import { Campaign, listCampaigns } from "@/lib/campaigns"
 import { getPublicReviews, type PublicReviews } from "@/lib/deal-terms"
 import { getSafeImageUrl } from "@/lib/images"
+import { hasRateCardContent } from "@/lib/rate-card"
 import { getThreadByCreator, startThread } from "@/lib/messages"
 import { parseApiDate } from "@/lib/time"
 import { AuthenticityCard } from "@/components/dashboard/authenticity-card"
 import { AuthenticityBadge } from "@/components/dashboard/authenticity-badge"
+import RateCardView from "@/components/dashboard/rate-card-view"
 import { errorMessage } from "@/lib/types"
 import { useToast } from "@/components/ui/toast"
 
@@ -270,6 +272,16 @@ export default function BrandCreatorProfilePage() {
             <Stat label="Avg comments" value={fmt(creator.avg_comments)} />
             <Stat label="Engagement" value={creator.engagement_rate == null ? "—" : `${creator.engagement_rate.toFixed(2)}%`} />
           </section>
+
+          {/* Commercial Rate Card */}
+          {creator.rate_card && hasRateCardContent(creator.rate_card) && (
+            <section className="mt-8">
+              <RateCardView
+                rateCard={creator.rate_card}
+                title="Commercials & Rate Card"
+              />
+            </section>
+          )}
 
           {/* Authenticity Breakdown Card */}
           <section className="mt-8">

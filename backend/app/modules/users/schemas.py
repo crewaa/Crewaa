@@ -1,5 +1,44 @@
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, EmailStr, Field
 from app.modules.authenticity.schemas import AuthenticitySummary
+
+
+class RateCardItem(BaseModel):
+    """One deliverable/package line item inside a creator's commercial rate card."""
+
+    id: str | None = None
+    platform: str = "Instagram"
+    deliverable: str = Field(..., min_length=1, max_length=120)
+    price: float = Field(..., ge=0)
+    turnaround_days: int | None = Field(default=None, ge=0, le=365)
+    notes: str | None = Field(default=None, max_length=400)
+
+
+class RateCard(BaseModel):
+    """Creator's saved commercial rate card and additional usage/service charges."""
+
+    currency: str = Field(default="INR", min_length=1, max_length=10)
+    items: list[RateCardItem] = Field(default_factory=list)
+    usage_rights_charge: str | None = Field(default=None, max_length=200)
+    exclusivity_charge: str | None = Field(default=None, max_length=200)
+    rush_fee: str | None = Field(default=None, max_length=200)
+    included_revisions: int | None = Field(default=None, ge=0, le=50)
+    payment_terms: str | None = Field(default=None, max_length=300)
+    additional_notes: str | None = Field(default=None, max_length=1000)
+
+
+def parse_rate_card(raw: dict | RateCard | None) -> RateCard | None:
+    """Safely coerce stored JSON into a RateCard model without raising on legacy rows."""
+    if raw is None:
+        return None
+    if isinstance(raw, RateCard):
+        return raw
+    if not isinstance(raw, dict):
+        return None
+    try:
+        return RateCard.model_validate(raw)
+    except Exception:
+        return None
+
 
 class UserResponse(BaseModel):
     id: int
@@ -19,6 +58,7 @@ class CreatorProfileCreate(BaseModel):
     youtube_username: str | None = None
     youtube_profile_link: str | None = None
     bio: str | None = None
+    rate_card: RateCard | None = None
 
 class CreatorProfileResponse(BaseModel):
     id: int
@@ -32,6 +72,7 @@ class CreatorProfileResponse(BaseModel):
     youtube_username: str | None
     youtube_profile_link: str | None
     bio: str | None
+    rate_card: RateCard | None = None
 
     class Config:
         from_attributes = True

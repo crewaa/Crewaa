@@ -18,6 +18,26 @@ export interface ProfileStatus {
   missing?: string[];
 }
 
+export interface RateCardItem {
+  id?: string | null;
+  platform: string;
+  deliverable: string;
+  price: number;
+  turnaround_days?: number | null;
+  notes?: string | null;
+}
+
+export interface RateCard {
+  currency: string;
+  items: RateCardItem[];
+  usage_rights_charge?: string | null;
+  exclusivity_charge?: string | null;
+  rush_fee?: string | null;
+  included_revisions?: number | null;
+  payment_terms?: string | null;
+  additional_notes?: string | null;
+}
+
 export interface CreatorProfile {
   id?: number;
   user_id?: number;
@@ -30,6 +50,7 @@ export interface CreatorProfile {
   youtube_username?: string | null;
   youtube_profile_link?: string | null;
   bio?: string | null;
+  rate_card?: RateCard | null;
 }
 
 export interface BrandProfile {
@@ -254,6 +275,7 @@ export interface MessageOut {
   id: number;
   sender_id: number;
   body: string;
+  rate_card?: RateCard | null;
   created_at: string;
   read_at?: string;
   is_mine: boolean;
@@ -273,6 +295,8 @@ export interface ThreadDetail {
   counterpart: Counterpart;
   interest_status: string;
   messages: MessageOut[];
+  shared_rate_card?: RateCard | null;
+  creator_rate_card?: RateCard | null;
 }
 
 export interface RankedCreator {
@@ -325,6 +349,9 @@ export interface InterestedCreator {
   engagement_rate?: number;
   authenticity?: AuthenticitySummary | null;
   message?: string;
+  rate_card?: RateCard | null;
+  campaign_id?: number | null;
+  campaign_name?: string | null;
   campaign_type?: string;
   created_at: string;
 }
@@ -332,6 +359,7 @@ export interface InterestedCreator {
 export interface InterestedCreatorsResponse {
   creators: InterestedCreator[];
   total: number;
+  campaigns?: Array<{ id: number; name: string; count: number }>;
 }
 
 export interface CreatorSummary {
@@ -396,6 +424,7 @@ export interface CreatorProfileForBrand {
   engagement_rate: number | null;
   is_verified: boolean | null;
   authenticity: AuthenticitySummary | null;
+  rate_card?: RateCard | null;
 }
 
 export interface Review {

@@ -3,6 +3,7 @@ import {
   Clapperboard,
   Handshake,
   Inbox,
+  IndianRupee,
   LayoutGrid,
   Megaphone,
   MessageCircle,
@@ -113,6 +114,7 @@ export const COLLABS_LINKS: Record<Role, NavLink[]> = {
     { href: "/dashboard/influencer", label: "Studio", icon: LayoutGrid },
     { href: "/dashboard/analytics/influencer", label: "Analytics", icon: BarChart3 },
     { href: "/dashboard/messages", label: "Messages", icon: MessageCircle },
+    { href: "/dashboard/commercials", label: "Commercials", icon: IndianRupee },
     { href: "/dashboard/profile", label: "Profile", icon: UserRound },
   ],
   BRAND: [

@@ -2,7 +2,8 @@ from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks
 from app.common.dependencies import get_current_user, get_db
 from app.modules.users.schemas import (
     UserResponse, CreatorProfileCreate, CreatorProfileResponse,
-    BrandProfileCreate, BrandProfileResponse, SavedCreatorResponse
+    BrandProfileCreate, BrandProfileResponse, SavedCreatorResponse,
+    RateCard, parse_rate_card,
 )
 from app.modules.users.models import User, CreatorProfile, BrandProfile, SavedCreator
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -157,7 +158,7 @@ async def update_creator_profile(
     if not profile:
         raise HTTPException(404, "Profile not found")
 
-    for field, value in data.dict(exclude_unset=True).items():
+    for field, value in data.model_dump(exclude_unset=True).items():
         setattr(profile, field, value)
 
     await db.commit()
@@ -170,6 +171,54 @@ async def update_creator_profile(
         background_tasks.add_task(scrape_and_store_youtube, current_user.id)
 
     return profile
+
+
+@router.get(
+    "/creator-profile/rate-card",
+    response_model=RateCard,
+)
+async def get_creator_rate_card(
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Return the signed-in creator's saved commercial rate card (or an empty template)."""
+    if current_user.role != "INFLUENCER":
+        raise HTTPException(403, "Only creators have a commercial rate card")
+
+    profile = (await db.execute(
+        select(CreatorProfile).where(CreatorProfile.user_id == current_user.id)
+    )).scalar()
+
+    if not profile:
+        return RateCard()
+
+    return parse_rate_card(profile.rate_card) or RateCard()
+
+
+@router.put(
+    "/creator-profile/rate-card",
+    response_model=RateCard,
+)
+async def update_creator_rate_card(
+    data: RateCard,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Save or update a creator's commercials and charges without re-triggering social scrapes."""
+    if current_user.role != "INFLUENCER":
+        raise HTTPException(403, "Only creators can update a commercial rate card")
+
+    profile = (await db.execute(
+        select(CreatorProfile).where(CreatorProfile.user_id == current_user.id)
+    )).scalar()
+
+    if not profile:
+        raise HTTPException(404, "Complete your creator profile before saving commercials")
+
+    profile.rate_card = data.model_dump()
+    await db.commit()
+    await db.refresh(profile)
+    return parse_rate_card(profile.rate_card) or RateCard()
 
 
 # =====================

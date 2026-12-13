@@ -18,6 +18,7 @@ from app.common.rate_limit import rate_limit_user
 from app.core.config import settings
 from app.core.logging import logger
 from app.modules.users.models import User, CreatorProfile, BrandProfile, SavedCreator
+from app.modules.users.schemas import parse_rate_card
 from app.modules.campaigns.models import Campaign, CampaignStatus
 from app.modules.deals.models import InterestStatus, OpportunityInterest
 from app.modules.notifications.models import NotificationKind
@@ -1309,12 +1310,23 @@ async def express_interest(
         )
     )).scalar()
 
+    # Snapshot the creator's commercial rate card only when they opt in on this
+    # application (either passing an adjusted card or requesting their saved one).
+    rate_card_snapshot: dict | None = None
+    if request.rate_card is not None:
+        rate_card_snapshot = request.rate_card.model_dump()
+    elif request.include_rate_card and creator.rate_card:
+        parsed_card = parse_rate_card(creator.rate_card)
+        if parsed_card and (parsed_card.items or parsed_card.usage_rights_charge or parsed_card.exclusivity_charge or parsed_card.rush_fee or parsed_card.additional_notes):
+            rate_card_snapshot = parsed_card.model_dump()
+
     # Tell the brand once per expression of interest — not again when the
     # creator merely edits their note on an interest that is already live.
     newly_interested = existing is None or existing.status != InterestStatus.INTERESTED
     if existing:
         existing.status = InterestStatus.INTERESTED
         existing.message = request.message
+        existing.rate_card_snapshot = rate_card_snapshot
         interest = existing
     else:
         interest = OpportunityInterest(
@@ -1325,6 +1337,7 @@ async def express_interest(
             status=InterestStatus.INTERESTED,
             opportunity_snapshot=json.dumps(match["opportunity"]),
             message=request.message,
+            rate_card_snapshot=rate_card_snapshot,
         )
         db.add(interest)
 
@@ -1333,13 +1346,17 @@ async def express_interest(
         campaign_type = (match["opportunity"].get("campaign_type") or "").strip()
         what = f"your {campaign_type.lower()} campaign" if campaign_type else "your campaign"
         name = (creator.full_name or "A creator").strip()
+        default_body = (
+            "Attached their commercial rate card. See profile & commercials in Responses."
+            if rate_card_snapshot is not None
+            else "See their profile, Authenticity Score and message in Responses."
+        )
         await notify(
             db,
             user_id=interest.brand_id,
             kind=NotificationKind.INTEREST,
             title=f"{name} is interested in {what}"[:160],
-            body=(request.message or "").strip()[:200]
-                 or "See their profile, Authenticity Score and message in Responses.",
+            body=(request.message or "").strip()[:200] or default_body,
             link="/dashboard/brand/interested",
             interest_id=interest.id,
         )
@@ -1482,6 +1499,7 @@ async def list_interested_creators(
             engagement_rate=stats.get("engagement_rate"),
             authenticity=authenticity.get(profile.user_id),
             message=interest.message,
+            rate_card=parse_rate_card(interest.rate_card_snapshot),
             campaign_id=interest.campaign_id,
             campaign_name=c_name,
             campaign_type=campaign_type,
@@ -1533,5 +1551,6 @@ async def get_creator_for_brand(
         youtube_url=(profile.youtube_profile_link or (
             f"https://youtube.com/@{profile.youtube_username}" if profile.youtube_username else None)),
         authenticity=AuthenticitySummary(**summary) if summary else None,
+        rate_card=parse_rate_card(profile.rate_card),
         **{k: v for k, v in stats.items() if k not in ("avatar_url", "profile_picture")},
     )

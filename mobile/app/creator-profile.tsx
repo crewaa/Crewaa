@@ -36,6 +36,8 @@ import { getThreadByCreator, startThread } from '../lib/messages';
 import { Card } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
+import { RateCardView } from '../components/ui/RateCardView';
+import { hasRateCardContent } from '../lib/rate-card';
 import { InstagramIcon, YoutubeIcon } from '../components/icons/SocialIcons';
 import { PeacockColors } from '../constants/Colors';
 import { Campaign, CreatorProfileForBrand, PublicReviews } from '../types';
@@ -568,6 +570,13 @@ export default function CreatorProfileScreen() {
           </View>
         )}
       </Card>
+
+      {/* Commercial Rate Card */}
+      {hasRateCardContent(creator.rate_card) ? (
+        <View style={{ marginBottom: 16 }}>
+          <RateCardView rateCard={creator.rate_card} title="Commercials & Rate Card" />
+        </View>
+      ) : null}
 
       {/* Action Footer */}
       <View style={{ gap: 10, marginBottom: 24 }}>

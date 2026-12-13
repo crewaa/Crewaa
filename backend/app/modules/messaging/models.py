@@ -21,6 +21,7 @@ from sqlalchemy import DateTime, ForeignKey, Index, Text, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
+from app.modules.users.models import JSON_COLUMN
 
 
 class Message(Base):
@@ -40,6 +41,9 @@ class Message(Base):
     )
 
     body: Mapped[str] = mapped_column(Text)
+
+    #: Snapshot of a creator's commercial rate card when shared inside a message.
+    rate_card_snapshot: Mapped[dict | None] = mapped_column(JSON_COLUMN, nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=text("CURRENT_TIMESTAMP")

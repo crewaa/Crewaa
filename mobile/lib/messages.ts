@@ -1,5 +1,6 @@
 import { api } from './api';
-import { MessageOut, ThreadDetail, ThreadSummary } from '../types';
+import { MessageOut, RateCard, ThreadDetail, ThreadSummary } from '../types';
+import { normalizeRateCardPayload } from './rate-card';
 
 export async function listThreads(): Promise<ThreadSummary[]> {
   const res = await api.get<ThreadSummary[]>('/messages/threads');
@@ -11,8 +12,16 @@ export async function getThread(interestId: number): Promise<ThreadDetail> {
   return res.data;
 }
 
-export async function sendMessage(interestId: number, body: string): Promise<MessageOut> {
-  const res = await api.post<MessageOut>(`/messages/threads/${interestId}`, { body });
+export async function sendMessage(
+  interestId: number,
+  body: string,
+  options?: { attach_saved_rate_card?: boolean; rate_card?: RateCard | null }
+): Promise<MessageOut> {
+  const res = await api.post<MessageOut>(`/messages/threads/${interestId}`, {
+    body,
+    attach_saved_rate_card: options?.attach_saved_rate_card ?? false,
+    rate_card: options?.rate_card ? normalizeRateCardPayload(options.rate_card) : undefined,
+  });
   return res.data;
 }
 

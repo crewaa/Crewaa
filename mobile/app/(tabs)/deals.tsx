@@ -2,10 +2,13 @@ import React, { useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
+  Switch,
   Text,
   TextInput,
   View,
@@ -19,6 +22,7 @@ import {
   Check,
   CheckCircle2,
   DollarSign,
+  Edit3,
   IndianRupee,
   LogIn,
   MessageCircle,
@@ -33,8 +37,16 @@ import { useAuth } from '../../lib/auth-context';
 import { Card } from '../../components/ui/Card';
 import { Badge, BadgeVariant } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
+import { RateCardView } from '../../components/ui/RateCardView';
+import { RateCardEditor } from '../../components/ui/RateCardEditor';
+import {
+  EMPTY_RATE_CARD,
+  getCreatorRateCard,
+  hasRateCardContent,
+  normalizeRateCardPayload,
+} from '../../lib/rate-card';
 import { PeacockColors } from '../../constants/Colors';
-import { BrandDeal, Campaign, InterestedCreatorsResponse } from '../../types';
+import { BrandDeal, Campaign, InterestedCreatorsResponse, RateCard } from '../../types';
 
 export default function DealsScreen() {
   const router = useRouter();
@@ -48,7 +60,17 @@ export default function DealsScreen() {
   const [pitchModalVisible, setPitchModalVisible] = useState(false);
   const [selectedDeal, setSelectedDeal] = useState<BrandDeal | null>(null);
   const [pitchMessage, setPitchMessage] = useState('');
+  const [attachRateCard, setAttachRateCard] = useState(false);
+  const [editingRateCardInModal, setEditingRateCardInModal] = useState(false);
+  const [draftRateCard, setDraftRateCard] = useState<RateCard>(EMPTY_RATE_CARD);
   const [submittingInterest, setSubmittingInterest] = useState(false);
+
+  // Query creator's saved commercial rate card
+  const { data: savedRateCard, refetch: refetchRateCard } = useQuery<RateCard>({
+    queryKey: ['creator-rate-card', user?.id],
+    queryFn: getCreatorRateCard,
+    enabled: !!user && !isBrand,
+  });
 
   // Query creator brand deals
   const {
@@ -115,8 +137,15 @@ export default function DealsScreen() {
     if (isAlreadyInterested) {
       handleWithdrawInterest(deal.opportunity_id);
     } else {
+      refetchRateCard();
       setSelectedDeal(deal);
       setPitchMessage('');
+      const hasSaved = hasRateCardContent(savedRateCard);
+      setAttachRateCard(hasSaved);
+      setEditingRateCardInModal(false);
+      setDraftRateCard(
+        savedRateCard ? { ...EMPTY_RATE_CARD, ...savedRateCard } : EMPTY_RATE_CARD
+      );
       setPitchModalVisible(true);
     }
   };
@@ -125,11 +154,17 @@ export default function DealsScreen() {
     if (!selectedDeal) return;
     setSubmittingInterest(true);
     const oppId = selectedDeal.opportunity_id;
+    const rateCardPayload =
+      attachRateCard && hasRateCardContent(draftRateCard)
+        ? normalizeRateCardPayload(draftRateCard)
+        : undefined;
 
     try {
       await api.post('/ai/opportunities/interest', {
         opportunity_id: oppId,
         message: pitchMessage.trim() || undefined,
+        include_rate_card: attachRateCard,
+        rate_card: rateCardPayload,
         deal_snapshot: selectedDeal,
       });
       setInterestedIds((prev) => ({ ...prev, [oppId]: true }));
@@ -443,7 +478,10 @@ export default function DealsScreen() {
 
       {/* PITCH MODAL FOR CREATORS */}
       <Modal visible={pitchModalVisible} animationType="slide" transparent>
-        <View style={{ flex: 1, backgroundColor: 'rgba(4, 18, 26, 0.85)', justifyContent: 'flex-end' }}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={{ flex: 1, backgroundColor: 'rgba(4, 18, 26, 0.85)', justifyContent: 'flex-end' }}
+        >
           <View
             style={{
               backgroundColor: PeacockColors.surface,
@@ -451,8 +489,9 @@ export default function DealsScreen() {
               borderTopRightRadius: 24,
               borderTopWidth: 1,
               borderColor: PeacockColors.line,
+              maxHeight: '88%',
               padding: 20,
-              gap: 16,
+              gap: 12,
             }}
           >
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -469,31 +508,109 @@ export default function DealsScreen() {
               </Pressable>
             </View>
 
-            <Text style={{ color: PeacockColors.text, fontSize: 13, lineHeight: 18 }}>
-              Tell the brand why your audience is a strong match for this campaign (optional):
-            </Text>
+            <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+              <View style={{ gap: 14 }}>
+                <Text style={{ color: PeacockColors.text, fontSize: 13, lineHeight: 18 }}>
+                  Tell the brand why your audience is a strong match for this campaign (optional):
+                </Text>
 
-            <TextInput
-              placeholder="e.g. I recently reviewed similar products with 8% engagement, and my followers frequently ask for recommendations in this niche…"
-              placeholderTextColor={PeacockColors.muted}
-              multiline
-              numberOfLines={4}
-              value={pitchMessage}
-              onChangeText={setPitchMessage}
-              style={{
-                backgroundColor: PeacockColors.deep,
-                borderColor: PeacockColors.line,
-                borderWidth: 1,
-                borderRadius: 12,
-                color: PeacockColors.text,
-                padding: 12,
-                minHeight: 90,
-                textAlignVertical: 'top',
-                fontSize: 13,
-              }}
-            />
+                <TextInput
+                  placeholder="e.g. I recently reviewed similar products with 8% engagement, and my followers frequently ask for recommendations in this niche…"
+                  placeholderTextColor={PeacockColors.muted}
+                  multiline
+                  numberOfLines={4}
+                  value={pitchMessage}
+                  onChangeText={setPitchMessage}
+                  style={{
+                    backgroundColor: PeacockColors.deep,
+                    borderColor: PeacockColors.line,
+                    borderWidth: 1,
+                    borderRadius: 12,
+                    color: PeacockColors.text,
+                    padding: 12,
+                    minHeight: 86,
+                    textAlignVertical: 'top',
+                    fontSize: 13,
+                  }}
+                />
 
-            <View style={{ flexDirection: 'row', gap: 10 }}>
+                {/* Optional Commercial Rate Card */}
+                <View
+                  style={{
+                    backgroundColor: PeacockColors.deep,
+                    borderRadius: 12,
+                    borderWidth: 1,
+                    borderColor: PeacockColors.line,
+                    padding: 12,
+                    gap: 10,
+                  }}
+                >
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                    <View style={{ flex: 1 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                        <IndianRupee size={14} color={PeacockColors.teal} />
+                        <Text style={{ color: PeacockColors.text, fontSize: 13, fontWeight: '700' }}>
+                          Send Commercial Rate Card
+                        </Text>
+                      </View>
+                      <Text style={{ color: PeacockColors.muted, fontSize: 11, marginTop: 2 }}>
+                        {hasRateCardContent(savedRateCard)
+                          ? 'Attach your saved rates & charges with this application.'
+                          : 'Attach pricing & charges with your application.'}
+                      </Text>
+                    </View>
+                    <Switch
+                      value={attachRateCard}
+                      onValueChange={(val) => {
+                        setAttachRateCard(val);
+                        if (val && !hasRateCardContent(draftRateCard)) {
+                          setEditingRateCardInModal(true);
+                        }
+                      }}
+                      trackColor={{ false: PeacockColors.line, true: PeacockColors.teal }}
+                      thumbColor="#FFFFFF"
+                    />
+                  </View>
+
+                  {attachRateCard ? (
+                    <View style={{ gap: 8 }}>
+                      <Pressable
+                        onPress={() => setEditingRateCardInModal((v) => !v)}
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          alignSelf: 'flex-start',
+                          gap: 4,
+                          paddingHorizontal: 10,
+                          paddingVertical: 5,
+                          borderRadius: 8,
+                          backgroundColor: PeacockColors.surface,
+                          borderWidth: 1,
+                          borderColor: PeacockColors.line,
+                        }}
+                      >
+                        <Edit3 size={12} color={PeacockColors.teal} />
+                        <Text style={{ color: PeacockColors.teal, fontSize: 11, fontWeight: '700' }}>
+                          {editingRateCardInModal ? 'Preview Rate Card' : 'Customize for Deal'}
+                        </Text>
+                      </Pressable>
+
+                      {editingRateCardInModal ? (
+                        <RateCardEditor value={draftRateCard} onChange={setDraftRateCard} compact />
+                      ) : hasRateCardContent(draftRateCard) ? (
+                        <RateCardView rateCard={draftRateCard} compact title="Rate Card to Attach" />
+                      ) : (
+                        <Text style={{ color: PeacockColors.muted, fontSize: 12 }}>
+                          No commercials saved yet. Tap &quot;Customize for Deal&quot; above or set them on the Commercials tab.
+                        </Text>
+                      )}
+                    </View>
+                  ) : null}
+                </View>
+              </View>
+            </ScrollView>
+
+            <View style={{ flexDirection: 'row', gap: 10, paddingTop: 8 }}>
               <Button
                 title="Cancel"
                 variant="outline"
@@ -509,7 +626,7 @@ export default function DealsScreen() {
               />
             </View>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );

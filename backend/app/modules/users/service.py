@@ -17,7 +17,7 @@ async def create_creator_profile(
 
     profile = CreatorProfile(
         user_id=user_id,
-        **data.dict()
+        **data.model_dump()
     )
 
     db.add(profile)

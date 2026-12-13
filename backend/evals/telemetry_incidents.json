@@ -118,5 +118,27 @@
     "taxonomy_tier": "TIER_3_DOMAIN_MISALIGNMENT",
     "flagged_by": "qa_tester",
     "resolved": false
+  },
+  {
+    "incident_id": "310fa7e7",
+    "timestamp": "2026-12-13T13:24:37.522475+00:00",
+    "brand_context": {
+      "brand_name": "Test Brand",
+      "industry": "Fashion"
+    },
+    "creator_payload": {
+      "creator_identity": {
+        "id": "c-101",
+        "name": "Model Priya"
+      }
+    },
+    "model_output": {
+      "fit_level": "High",
+      "score_reasoning": "Good fashion model"
+    },
+    "human_feedback": "Model does commercial glamour, not indie sustainable fashion",
+    "taxonomy_tier": "TIER_3_DOMAIN_MISALIGNMENT",
+    "flagged_by": "qa_tester",
+    "resolved": false
   }
 ]

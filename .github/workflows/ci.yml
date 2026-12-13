@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch: {}
 
 # Cancel superseded runs on the same branch.
 concurrency:
@@ -80,13 +81,23 @@ jobs:
 
           missing = sorted(expected - actual)
           extra = sorted(actual - expected)
-          if missing or extra:
+          missing_cols = []
+          for tname, table in sorted(Base.metadata.tables.items()):
+              if tname not in actual:
+                  continue
+              actual_cols = {r[1] for r in con.execute(f"PRAGMA table_info('{tname}')")}
+              expected_cols = {c.name for c in table.columns}
+              for col in sorted(expected_cols - actual_cols):
+                  missing_cols.append(f"{tname}.{col}")
+
+          if missing or extra or missing_cols:
               raise SystemExit(
                   f"Schema drift after `alembic upgrade head`.\n"
                   f"  Missing tables: {missing}\n"
-                  f"  Unexpected tables: {extra}"
+                  f"  Unexpected tables: {extra}\n"
+                  f"  Missing columns (model field without a migration): {missing_cols}"
               )
-          print(f"Schema matches the models ({len(expected)} tables).")
+          print(f"Schema matches the models ({len(expected)} tables, all columns present).")
           PY
 
       - name: Migrations are re-runnable
@@ -164,9 +175,66 @@ jobs:
           fi
           echo "No credentials detected."
 
+  migrate-production:
+    name: Production DB — run alembic upgrade head
+    needs: [backend, secret-scan]
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      APP_NAME: Crewaa
+      ENV: production
+      PRODUCTION_DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
+      JWT_SECRET_KEY: migration-placeholder-not-used-at-runtime
+      JWT_ALGORITHM: HS256
+      ACCESS_TOKEN_EXPIRE_MINUTES: "60"
+      REFRESH_TOKEN_EXPIRE_DAYS: "7"
+      GOOGLE_CLIENT_ID: migration-placeholder.apps.googleusercontent.com
+
+    steps:
+      - name: Check PRODUCTION_DATABASE_URL secret
+        id: check_secret
+        run: |
+          if [ -z "${PRODUCTION_DATABASE_URL:-}" ]; then
+            echo "PRODUCTION_DATABASE_URL secret is not configured — skipping production migration."
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.check_secret.outputs.configured == 'true'
+
+      - uses: actions/setup-python@v5
+        if: steps.check_secret.outputs.configured == 'true'
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install backend dependencies
+        if: steps.check_secret.outputs.configured == 'true'
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e .
+
+      - name: Run alembic upgrade head on production DB
+        if: steps.check_secret.outputs.configured == 'true'
+        env:
+          DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
+        run: |
+          echo "Current production revision before migration:"
+          alembic current
+          echo "Applying migrations (alembic upgrade head)..."
+          alembic upgrade head
+          echo "Production revision after migration:"
+          alembic current
+
   docker-backend:
     name: Docker — container build & registry publish
-    needs: [backend, secret-scan]
+    needs: [backend, secret-scan, migrate-production]
+    if: always() && needs.backend.result == 'success' && needs.secret-scan.result == 'success' && (needs.migrate-production.result == 'success' || needs.migrate-production.result == 'skipped')
     runs-on: ubuntu-latest
     permissions:
       contents: read

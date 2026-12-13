@@ -32,6 +32,8 @@ import { useAuth } from '../lib/auth-context';
 import { Card } from '../components/ui/Card';
 import { Badge, BadgeVariant } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
+import { RateCardView } from '../components/ui/RateCardView';
+import { hasRateCardContent } from '../lib/rate-card';
 import { InstagramIcon, YoutubeIcon } from '../components/icons/SocialIcons';
 import { PeacockColors } from '../constants/Colors';
 import { InterestedCreator, InterestedCreatorsResponse } from '../types';
@@ -322,6 +324,15 @@ export default function InterestedCreatorsScreen() {
                     &quot;{item.message}&quot;
                   </Text>
                 </View>
+              ) : null}
+
+              {/* Shared Commercial Rate Card */}
+              {hasRateCardContent(item.rate_card) ? (
+                <RateCardView
+                  rateCard={item.rate_card}
+                  compact
+                  title="Shared Commercial Rate Card"
+                />
               ) : null}
 
               {/* Card Actions: Full Profile + Message / Negotiate */}

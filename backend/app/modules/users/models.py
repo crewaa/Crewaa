@@ -111,6 +111,9 @@ class CreatorProfile(Base):
     cached_brand_deals: Mapped[list | None] = mapped_column(JSON_COLUMN, nullable=True)
     brand_deals_generated_at: Mapped[DateTime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
+    #: Creator's saved commercial rate card (deliverable pricing & extra charges).
+    rate_card: Mapped[dict | None] = mapped_column(JSON_COLUMN, nullable=True)
+
     #: DEPRECATED and unread. Defaults to True and is never set to False, so it
     #: never carried information. Completeness is computed from real fields in
     #: `app/modules/users/completeness.py`. Kept only because dropping a column

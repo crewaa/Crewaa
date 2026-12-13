@@ -30,6 +30,7 @@ from app.modules.notifications.models import NotificationKind
 from app.modules.trust.service import is_blocked_between
 from app.modules.notifications.service import counterpart_id, notify, thread_link
 from app.modules.users.models import BrandProfile, CreatorProfile, User
+from app.modules.users.schemas import RateCard, parse_rate_card
 from app.modules.youtube.models import YouTubeChannel
 
 router = APIRouter(prefix="/messages", tags=["Messaging"])
@@ -172,6 +173,41 @@ async def list_threads(
     return summaries
 
 
+def _message_out(m: Message, viewer_id: int) -> MessageOut:
+    return MessageOut(
+        id=m.id,
+        sender_id=m.sender_id,
+        body=m.body,
+        rate_card=parse_rate_card(m.rate_card_snapshot),
+        created_at=m.created_at,
+        read_at=m.read_at,
+        is_mine=(m.sender_id == viewer_id),
+    )
+
+
+def _rate_card_summary_text(rate_card: dict) -> str:
+    items = rate_card.get("items") or []
+    currency = rate_card.get("currency") or "INR"
+    symbol = "₹" if currency == "INR" else f"{currency} "
+    if items:
+        prices = [i.get("price") for i in items if isinstance(i, dict) and i.get("price") is not None]
+        if prices:
+            return f"Shared Commercial Rate Card ({len(items)} deliverable{'s' if len(items) != 1 else ''}, from {symbol}{min(prices):,.0f})"
+        return f"Shared Commercial Rate Card ({len(items)} deliverable{'s' if len(items) != 1 else ''})"
+    return "Shared Commercial Rate Card"
+
+
+async def _viewer_creator_rate_card(
+    db: AsyncSession, viewer_id: int, interest: OpportunityInterest
+) -> RateCard | None:
+    if viewer_id != interest.creator_id:
+        return None
+    raw = (await db.execute(
+        select(CreatorProfile.rate_card).where(CreatorProfile.user_id == viewer_id)
+    )).scalar()
+    return parse_rate_card(raw)
+
+
 @router.get("/threads/{interest_id}", response_model=ThreadDetail)
 async def get_thread(
     interest_id: int,
@@ -190,14 +226,9 @@ async def get_thread(
         interest_id=interest.id,
         counterpart=await _counterpart(db, current_user.id, interest),
         interest_status=interest.status,
-        messages=[
-            MessageOut(
-                id=m.id, sender_id=m.sender_id, body=m.body,
-                created_at=m.created_at, read_at=m.read_at,
-                is_mine=(m.sender_id == current_user.id),
-            )
-            for m in messages
-        ],
+        messages=[_message_out(m, current_user.id) for m in messages],
+        shared_rate_card=parse_rate_card(interest.rate_card_snapshot),
+        creator_rate_card=await _viewer_creator_rate_card(db, current_user.id, interest),
     )
 
 
@@ -221,7 +252,36 @@ async def send_message(
             "This interest was withdrawn — the thread is closed.",
         )
 
+    rate_card_snapshot: dict | None = None
+    if data.rate_card is not None or data.attach_saved_rate_card:
+        if current_user.id != interest.creator_id:
+            raise HTTPException(
+                status.HTTP_403_FORBIDDEN,
+                "Only creators can share a commercial rate card.",
+            )
+        if data.rate_card is not None:
+            rate_card_snapshot = data.rate_card.model_dump()
+        else:
+            saved_raw = (await db.execute(
+                select(CreatorProfile.rate_card).where(CreatorProfile.user_id == current_user.id)
+            )).scalar()
+            parsed = parse_rate_card(saved_raw)
+            if not parsed or (
+                not parsed.items
+                and not parsed.usage_rights_charge
+                and not parsed.exclusivity_charge
+                and not parsed.rush_fee
+                and not parsed.additional_notes
+            ):
+                raise HTTPException(
+                    status.HTTP_400_BAD_REQUEST,
+                    "Save your commercial rate card first before sending it in chat.",
+                )
+            rate_card_snapshot = parsed.model_dump()
+
     body = data.body.strip()
+    if not body and rate_card_snapshot is not None:
+        body = _rate_card_summary_text(rate_card_snapshot)
     if not body:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Message cannot be empty")
 
@@ -237,7 +297,12 @@ async def send_message(
             "conversation, but neither of you can send anything new.",
         )
 
-    message = Message(interest_id=interest_id, sender_id=current_user.id, body=body)
+    message = Message(
+        interest_id=interest_id,
+        sender_id=current_user.id,
+        body=body,
+        rate_card_snapshot=rate_card_snapshot,
+    )
     db.add(message)
 
     # Staged on the same session, committed by the same commit below: a
@@ -262,10 +327,7 @@ async def send_message(
 
     logger.info("User {} sent a message on interest {}", current_user.id, interest_id)
 
-    return MessageOut(
-        id=message.id, sender_id=message.sender_id, body=message.body,
-        created_at=message.created_at, read_at=message.read_at, is_mine=True,
-    )
+    return _message_out(message, current_user.id)
 
 
 @router.post("/threads/{interest_id}/read")
@@ -419,14 +481,9 @@ async def start_or_get_thread(
         interest_id=interest.id,
         counterpart=await _counterpart(db, current_user.id, interest),
         interest_status=interest.status,
-        messages=[
-            MessageOut(
-                id=m.id, sender_id=m.sender_id, body=m.body,
-                created_at=m.created_at, read_at=m.read_at,
-                is_mine=(m.sender_id == current_user.id),
-            )
-            for m in messages
-        ],
+        messages=[_message_out(m, current_user.id) for m in messages],
+        shared_rate_card=parse_rate_card(interest.rate_card_snapshot),
+        creator_rate_card=await _viewer_creator_rate_card(db, current_user.id, interest),
     )
 
 

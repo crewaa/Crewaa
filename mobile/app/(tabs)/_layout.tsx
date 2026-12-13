@@ -1,6 +1,6 @@
 import { Tabs } from 'expo-router';
 import React from 'react';
-import { LayoutGrid, MessageCircle, Sparkles, User } from 'lucide-react-native';
+import { IndianRupee, LayoutGrid, MessageCircle, Sparkles, User } from 'lucide-react-native';
 import { PeacockColors } from '../../constants/Colors';
 import { useAuth } from '../../lib/auth-context';
 import { NotificationBell } from '../../components/NotificationBell';
@@ -65,6 +65,17 @@ export default function TabLayout() {
           tabBarLabel: 'Messages',
           tabBarIcon: ({ color, size }) => (
             <MessageCircle size={size - 2} color={color} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="commercials"
+        options={{
+          title: 'Commercials',
+          tabBarLabel: 'Commercials',
+          href: isBrand ? null : undefined,
+          tabBarIcon: ({ color, size }) => (
+            <IndianRupee size={size - 2} color={color} />
           ),
         }}
       />

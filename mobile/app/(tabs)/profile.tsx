@@ -537,8 +537,10 @@ export default function ProfileScreen() {
             onPress={() => router.push('/analytics' as any)}
           />
         </Card>
-      ) : (
-        /* ================= BRAND DETAILS CARD ================= */
+      ) : null}
+
+      {/* ================= BRAND DETAILS CARD ================= */}
+      {isBrand ? (
         <Card elevated style={{ marginBottom: 20 }}>
           <View
             style={{
@@ -611,7 +613,7 @@ export default function ProfileScreen() {
             ) : null}
           </View>
         </Card>
-      )}
+      ) : null}
 
       {/* Account Details Card */}
       <Card elevated style={{ marginBottom: 20 }}>

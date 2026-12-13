@@ -3,6 +3,7 @@ from datetime import datetime
 from pydantic import BaseModel, model_validator
 from typing import List, Optional
 from app.modules.authenticity.schemas import AuthenticitySummary
+from app.modules.users.schemas import RateCard
 
 
 class DiscoverCreatorsRequest(BaseModel):
@@ -172,6 +173,8 @@ class InterestRequest(BaseModel):
     """Creator registering interest in an opportunity."""
     opportunity_id: str
     message: str | None = None
+    include_rate_card: bool = False
+    rate_card: RateCard | None = None
 
 
 class CampaignSummary(BaseModel):
@@ -197,6 +200,7 @@ class InterestedCreator(BaseModel):
     engagement_rate: float | None = None
     authenticity: AuthenticitySummary | None = None
     message: str | None = None
+    rate_card: RateCard | None = None
     campaign_id: int | None = None
     campaign_name: str | None = None
     campaign_type: str | None = None
@@ -234,3 +238,4 @@ class CreatorProfileForBrand(BaseModel):
     engagement_rate: float | None = None
     is_verified: bool | None = None
     authenticity: AuthenticitySummary | None = None
+    rate_card: RateCard | None = None

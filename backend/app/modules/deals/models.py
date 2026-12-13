@@ -18,6 +18,7 @@ from sqlalchemy import DateTime, ForeignKey, Index, String, Text, UniqueConstrai
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
+from app.modules.users.models import JSON_COLUMN
 
 
 class InterestStatus:
@@ -68,6 +69,9 @@ class OpportunityInterest(Base):
 
     #: Optional note from the creator to the brand.
     message: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    #: Snapshot of the creator's commercial rate card if sent on application.
+    rate_card_snapshot: Mapped[dict | None] = mapped_column(JSON_COLUMN, nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=text("CURRENT_TIMESTAMP")

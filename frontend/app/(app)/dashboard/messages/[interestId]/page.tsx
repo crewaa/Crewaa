@@ -2,10 +2,19 @@
 
 import { useEffect, useRef, useState } from "react"
 import { useParams, useRouter } from "next/navigation"
-import { ArrowLeft, Handshake, Loader2, Send, User } from "lucide-react"
+import { ArrowLeft, Handshake, IndianRupee, Loader2, Pencil, Send, User, X } from "lucide-react"
 
 import { getThread, markRead, sendMessage, ThreadDetail } from "@/lib/messages"
 import { getSafeImageUrl } from "@/lib/images"
+import { useSession } from "@/lib/session"
+import {
+  EMPTY_RATE_CARD,
+  RateCard,
+  hasRateCardContent,
+  updateCreatorRateCard,
+} from "@/lib/rate-card"
+import RateCardView from "@/components/dashboard/rate-card-view"
+import RateCardEditor from "@/components/dashboard/rate-card-editor"
 import {
   DealTerms, DeliveryState, ReviewState, getDelivery, getReviews, getTerms,
 } from "@/lib/deal-terms"
@@ -26,6 +35,7 @@ function formatTime(iso: string): string {
 export default function ThreadPage() {
   const router = useRouter()
   const toast = useToast()
+  const { user } = useSession()
   const params = useParams<{ interestId: string }>()
   const interestId = Number(params.interestId)
   const [blockState, setBlockState] = useState<BlockState>({
@@ -36,6 +46,12 @@ export default function ThreadPage() {
   const [thread, setThread] = useState<ThreadDetail | null>(null)
   const [terms, setTerms] = useState<DealTerms | null>(null)
   const [showTerms, setShowTerms] = useState(false)
+  const [showSharedRateCard, setShowSharedRateCard] = useState(false)
+  const [rateCardModalOpen, setRateCardModalOpen] = useState(false)
+  const [editingRateCard, setEditingRateCard] = useState(false)
+  const [draftRateCard, setDraftRateCard] = useState<RateCard>(EMPTY_RATE_CARD)
+  const [rateCardNote, setRateCardNote] = useState("")
+  const [savingRateCard, setSavingRateCard] = useState(false)
   const [delivery, setDelivery] = useState<DeliveryState | null>(null)
   const [reviews, setReviews] = useState<ReviewState | null>(null)
   const [loading, setLoading] = useState(true)
@@ -62,6 +78,9 @@ export default function ThreadPage() {
         ])
         if (!cancelled) {
           setThread(data)
+          if (data.creator_rate_card) {
+            setDraftRateCard({ ...EMPTY_RATE_CARD, ...data.creator_rate_card })
+          }
           setTerms(dealTerms)
           setDelivery(dealDelivery)
           setReviews(dealReviews)
@@ -138,6 +157,58 @@ export default function ThreadPage() {
     }
   }
 
+  function handleOpenRateCardModal() {
+    const base = thread?.creator_rate_card
+    if (base && hasRateCardContent(base)) {
+      setDraftRateCard({ ...EMPTY_RATE_CARD, ...base })
+      setEditingRateCard(false)
+    } else {
+      setDraftRateCard(EMPTY_RATE_CARD)
+      setEditingRateCard(true)
+    }
+    setRateCardNote("")
+    setRateCardModalOpen(true)
+  }
+
+  async function handleSaveDefaultRateCard() {
+    setSavingRateCard(true)
+    try {
+      const saved = await updateCreatorRateCard(draftRateCard)
+      setDraftRateCard({ ...EMPTY_RATE_CARD, ...saved })
+      setThread((prev) => (prev ? { ...prev, creator_rate_card: saved } : prev))
+      setEditingRateCard(false)
+      toast.success("Commercial rate card saved to your profile.")
+    } catch (err) {
+      toast.error(errorMessage(err, "Could not save commercial rate card."))
+    } finally {
+      setSavingRateCard(false)
+    }
+  }
+
+  async function handleSendRateCard() {
+    if (!thread) return
+    if (!hasRateCardContent(draftRateCard)) {
+      toast.error("Add at least one deliverable or commercial charge before sending.")
+      return
+    }
+    setSending(true)
+    try {
+      const message = await sendMessage(interestId, rateCardNote.trim(), {
+        rate_card: draftRateCard,
+      })
+      setThread({ ...thread, messages: [...thread.messages, message] })
+      setRateCardModalOpen(false)
+      setRateCardNote("")
+      setTimeout(() => scrollToBottom(true), 50)
+      toast.success("Commercial rate card sent.")
+    } catch (err) {
+      toast.error(errorMessage(err, "Could not send rate card."))
+    } finally {
+      setSending(false)
+    }
+  }
+
+  const isCreator = user?.role === "INFLUENCER"
   const closed = thread?.interest_status !== "interested"
 
   return (
@@ -212,6 +283,35 @@ export default function ThreadPage() {
 
               {/* Action buttons on header right */}
               <div className="flex items-center gap-2 shrink-0">
+                {thread.shared_rate_card && hasRateCardContent(thread.shared_rate_card) && (
+                  <button
+                    type="button"
+                    onClick={() => setShowSharedRateCard((v) => !v)}
+                    className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 sm:px-3 py-1.5 text-xs font-semibold transition shadow-sm cursor-pointer ${
+                      showSharedRateCard
+                        ? "bg-peacock-teal text-peacock-on-teal"
+                        : "border border-peacock-teal/35 bg-peacock-teal/10 text-peacock-teal hover:bg-peacock-teal/20"
+                    }`}
+                  >
+                    <IndianRupee className="h-3.5 w-3.5" />
+                    <span className="hidden sm:inline">Shared Rates</span>
+                    <span className="text-[10px] opacity-70">
+                      {showSharedRateCard ? "▲" : "▼"}
+                    </span>
+                  </button>
+                )}
+
+                {isCreator && !closed && !blockState.blocked && (
+                  <button
+                    type="button"
+                    onClick={handleOpenRateCardModal}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-peacock-teal/40 bg-peacock-teal/15 px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-peacock-teal transition hover:bg-peacock-teal hover:text-peacock-on-teal shadow-sm cursor-pointer"
+                  >
+                    <IndianRupee className="h-3.5 w-3.5" />
+                    <span className="hidden sm:inline">My Rate Card</span>
+                  </button>
+                )}
+
                 {terms && (
                   <button
                     type="button"
@@ -248,6 +348,16 @@ export default function ThreadPage() {
             <div className="shrink-0">
               <DisputeBanner disputes={disputes} />
             </div>
+
+            {/* Expandable Initial Shared Rate Card Drawer */}
+            {thread.shared_rate_card && showSharedRateCard && (
+              <div className="shrink-0 mb-3 max-h-60 overflow-y-auto rounded-2xl border border-white/10 bg-peacock-surface/95 p-3 sm:p-4 shadow-xl">
+                <RateCardView
+                  rateCard={thread.shared_rate_card}
+                  title="Commercial Rate Card Shared at Application"
+                />
+              </div>
+            )}
 
             {/* Expandable Deal Terms Drawer */}
             {terms && showTerms && (
@@ -315,6 +425,15 @@ export default function ThreadPage() {
                     }`}
                   >
                     <p className="whitespace-pre-wrap break-words">{m.body}</p>
+                    {m.rate_card && hasRateCardContent(m.rate_card) && (
+                      <div className="mt-2.5">
+                        <RateCardView
+                          rateCard={m.rate_card}
+                          compact
+                          accent={m.is_mine ? "on-teal" : "dark"}
+                        />
+                      </div>
+                    )}
                     <p
                       className={`mt-1 text-[11px] ${
                         m.is_mine ? "text-peacock-on-teal/70" : "text-gray-400"
@@ -342,6 +461,18 @@ export default function ThreadPage() {
                 </p>
               ) : (
                 <form onSubmit={handleSend} className="flex items-center gap-2">
+                  {isCreator && (
+                    <button
+                      type="button"
+                      onClick={handleOpenRateCardModal}
+                      disabled={sending}
+                      title="Send Commercial Rate Card"
+                      className="flex items-center gap-1.5 rounded-xl border border-peacock-teal/40 bg-peacock-teal/15 px-3 py-3 text-xs font-semibold text-peacock-teal transition hover:bg-peacock-teal hover:text-peacock-on-teal shrink-0 cursor-pointer"
+                    >
+                      <IndianRupee className="h-4 w-4" />
+                      <span className="hidden sm:inline">Rate Card</span>
+                    </button>
+                  )}
                   <input
                     type="text"
                     value={draft}
@@ -367,6 +498,103 @@ export default function ThreadPage() {
           </div>
         )}
       </div>
+
+      {/* Creator Commercial Rate Card Modal inside Chat */}
+      {rateCardModalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setRateCardModalOpen(false)
+          }}
+        >
+          <div className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl border border-white/15 bg-gradient-to-b from-peacock-surface to-peacock-deep p-6 shadow-2xl space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 className="text-xl font-bold font-display text-white flex items-center gap-2">
+                  <IndianRupee className="h-5 w-5 text-peacock-teal" />
+                  Commercial Rate Card
+                </h2>
+                <p className="text-xs text-gray-400 mt-0.5">
+                  Review, customize, or save your commercials and share them directly in chat.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingRateCard((v) => !v)}
+                  className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-xs text-gray-200 hover:border-peacock-teal/40 hover:text-peacock-teal transition cursor-pointer"
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                  {editingRateCard ? "Preview" : "Edit Rates"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRateCardModalOpen(false)}
+                  className="rounded-lg p-1.5 text-gray-400 hover:bg-white/10 hover:text-white transition cursor-pointer"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+            </div>
+
+            {editingRateCard ? (
+              <div className="space-y-4">
+                <RateCardEditor value={draftRateCard} onChange={setDraftRateCard} compact />
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={handleSaveDefaultRateCard}
+                    disabled={savingRateCard}
+                    className="rounded-xl border border-peacock-teal/40 bg-peacock-teal/15 px-4 py-2 text-xs font-semibold text-peacock-teal hover:bg-peacock-teal hover:text-peacock-on-teal transition cursor-pointer disabled:opacity-50"
+                  >
+                    {savingRateCard ? "Saving…" : "Save as My Default Commercials"}
+                  </button>
+                </div>
+              </div>
+            ) : hasRateCardContent(draftRateCard) ? (
+              <RateCardView rateCard={draftRateCard} title="Your Commercial Rate Card" />
+            ) : (
+              <div className="rounded-xl border border-dashed border-white/15 p-5 text-center text-sm text-gray-400">
+                No commercial rates defined yet. Click &ldquo;Edit Rates&rdquo; to add your pricing &amp; charges.
+              </div>
+            )}
+
+            <div>
+              <label className="block text-xs font-medium text-gray-300 mb-1">
+                Optional Note with Rate Card
+              </label>
+              <input
+                type="text"
+                value={rateCardNote}
+                onChange={(e) => setRateCardNote(e.target.value)}
+                placeholder="e.g. Here is my standard rate card — happy to customize for a bundle!"
+                className="w-full rounded-xl border border-white/10 bg-peacock-deep px-3.5 py-2.5 text-sm text-white placeholder-gray-500 focus:border-peacock-teal focus:outline-none"
+              />
+            </div>
+
+            <div className="flex items-center justify-end gap-3 pt-2 border-t border-white/10">
+              <button
+                type="button"
+                onClick={() => setRateCardModalOpen(false)}
+                className="rounded-xl border border-white/10 px-4 py-2.5 text-sm text-gray-300 hover:bg-white/5 hover:text-white transition cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={sending || !hasRateCardContent(draftRateCard)}
+                onClick={handleSendRateCard}
+                className="inline-flex items-center gap-2 rounded-xl bg-peacock-teal px-5 py-2.5 text-sm font-semibold text-peacock-on-teal hover:brightness-110 transition cursor-pointer disabled:opacity-50"
+              >
+                {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+                Send Commercial Rate Card
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

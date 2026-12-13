@@ -24,8 +24,10 @@ import {
   type InterestedCreator,
 } from "@/lib/ai"
 import { getSafeImageUrl } from "@/lib/images"
+import { hasRateCardContent } from "@/lib/rate-card"
 import { errorMessage } from "@/lib/types"
 import { AuthenticityBadge } from "@/components/dashboard/authenticity-badge"
+import RateCardView from "@/components/dashboard/rate-card-view"
 
 function compact(n?: number | null): string {
   if (n === undefined || n === null) return "—"
@@ -294,6 +296,16 @@ function InterestedCreatorsContent() {
                   <blockquote className="mb-4 border-l-2 border-white/15 pl-4 text-sm italic text-gray-300">
                     “{c.message}”
                   </blockquote>
+                )}
+
+                {c.rate_card && hasRateCardContent(c.rate_card) && (
+                  <div className="mb-4">
+                    <RateCardView
+                      rateCard={c.rate_card}
+                      compact
+                      title="Shared Commercial Rate Card"
+                    />
+                  </div>
                 )}
 
                 {/* Handles & Actions (Direct Links & Action Buttons) */}

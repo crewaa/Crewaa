@@ -2,8 +2,12 @@
 
 import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
-import { Check, Clock, Loader2, MessageSquare, RefreshCw, Send, Sparkles, Tag, X } from "lucide-react"
+import Link from "next/link"
+import { Check, Clock, IndianRupee, Loader2, MessageSquare, Pencil, RefreshCw, Send, Sparkles, Tag, X } from "lucide-react"
 import { streamBrandDeals, getCachedBrandDeals, expressInterest, withdrawInterest } from "@/lib/ai"
+import { EMPTY_RATE_CARD, RateCard, getCreatorRateCard, hasRateCardContent } from "@/lib/rate-card"
+import RateCardView from "@/components/dashboard/rate-card-view"
+import RateCardEditor from "@/components/dashboard/rate-card-editor"
 import { errorMessage } from "@/lib/types"
 import { parseApiDate } from "@/lib/time"
 
@@ -50,13 +54,23 @@ export default function BrandDealsPage() {
   const [pitchModalOpen, setPitchModalOpen] = useState(false)
   const [selectedDealForPitch, setSelectedDealForPitch] = useState<BrandDeal | null>(null)
   const [pitchMessage, setPitchMessage] = useState("")
+  const [savedRateCard, setSavedRateCard] = useState<RateCard | null>(null)
+  const [attachRateCard, setAttachRateCard] = useState(false)
+  const [editingRateCardInModal, setEditingRateCardInModal] = useState(false)
+  const [draftRateCard, setDraftRateCard] = useState<RateCard>(EMPTY_RATE_CARD)
 
   useEffect(() => {
     async function initDeals() {
       try {
-        const cached = await getCachedBrandDeals()
+        const [cached, rc] = await Promise.all([
+          getCachedBrandDeals().catch(() => null),
+          getCreatorRateCard().catch(() => null),
+        ])
         if (cached) {
           setDeals(cached)
+        }
+        if (rc && hasRateCardContent(rc)) {
+          setSavedRateCard(rc)
         }
       } catch {
         // Ignore cache miss
@@ -99,14 +113,22 @@ export default function BrandDealsPage() {
   function handleOpenPitch(deal: BrandDeal) {
     setSelectedDealForPitch(deal)
     setPitchMessage("")
+    const hasSaved = hasRateCardContent(savedRateCard)
+    setAttachRateCard(hasSaved)
+    setEditingRateCardInModal(false)
+    setDraftRateCard(savedRateCard ? { ...EMPTY_RATE_CARD, ...savedRateCard } : EMPTY_RATE_CARD)
     setPitchModalOpen(true)
   }
 
-  async function handleSubmitInterest(deal: BrandDeal, message?: string) {
+  async function handleSubmitInterest(deal: BrandDeal, message?: string, sendRates = false) {
     setPending(deal.opportunity_id)
     setError("")
     try {
-      await expressInterest(deal.opportunity_id, message)
+      const rateCardToSend = sendRates && hasRateCardContent(draftRateCard) ? draftRateCard : undefined
+      await expressInterest(deal.opportunity_id, message, {
+        include_rate_card: sendRates,
+        rate_card: rateCardToSend,
+      })
       setDeals((prev) =>
         prev
           ? {
@@ -484,7 +506,7 @@ export default function BrandDealsPage() {
               }
             }}
           >
-            <div className="relative w-full max-w-lg rounded-2xl border border-white/15 bg-gradient-to-b from-peacock-surface to-peacock-deep p-6 sm:p-7 shadow-2xl">
+            <div className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl border border-white/15 bg-gradient-to-b from-peacock-surface to-peacock-deep p-6 sm:p-7 shadow-2xl">
               {/* Header */}
               <div className="flex items-start justify-between gap-3">
                 <div>
@@ -547,9 +569,71 @@ export default function BrandDealsPage() {
                   className="mt-2 w-full rounded-xl border border-white/10 bg-peacock-deep p-3.5 text-sm text-white placeholder-gray-500 focus:border-peacock-teal focus:outline-none focus:ring-1 focus:ring-peacock-teal transition resize-none"
                 />
                 <div className="mt-1.5 flex items-center justify-between text-[11px] text-gray-400">
-                  <span>Your contact info & Authenticity score will be shared upon applying.</span>
+                  <span>Your contact info &amp; Authenticity score will be shared upon applying.</span>
                   <span>{pitchMessage.length}/500</span>
                 </div>
+              </div>
+
+              {/* Optional Commercial Rate Card Attachment */}
+              <div className="mt-4 rounded-xl border border-white/10 bg-peacock-deep/70 p-4 space-y-3">
+                <div className="flex items-start justify-between gap-3">
+                  <label className="flex items-start gap-2.5 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={attachRateCard}
+                      onChange={(e) => {
+                        const checked = e.target.checked
+                        setAttachRateCard(checked)
+                        if (checked && !hasRateCardContent(draftRateCard)) {
+                          setEditingRateCardInModal(true)
+                        }
+                      }}
+                      className="mt-0.5 h-4 w-4 rounded border-white/20 bg-peacock-surface accent-peacock-teal cursor-pointer"
+                    />
+                    <div>
+                      <span className="flex items-center gap-1.5 text-sm font-semibold text-white">
+                        <IndianRupee className="h-3.5 w-3.5 text-peacock-teal" />
+                        Send my Commercial Rate Card
+                      </span>
+                      <p className="text-xs text-gray-400 mt-0.5">
+                        {hasRateCardContent(savedRateCard)
+                          ? "Share your saved deliverables & additional charges with this brand."
+                          : "Attach your pricing & charges directly with your application."}
+                      </p>
+                    </div>
+                  </label>
+
+                  {attachRateCard && (
+                    <button
+                      type="button"
+                      onClick={() => setEditingRateCardInModal((v) => !v)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-xs text-gray-300 hover:border-peacock-teal/40 hover:text-peacock-teal transition cursor-pointer shrink-0"
+                    >
+                      <Pencil className="h-3 w-3" />
+                      {editingRateCardInModal ? "Preview" : "Edit for deal"}
+                    </button>
+                  )}
+                </div>
+
+                {attachRateCard && (
+                  editingRateCardInModal ? (
+                    <div className="pt-2 border-t border-white/10">
+                      <RateCardEditor value={draftRateCard} onChange={setDraftRateCard} compact />
+                    </div>
+                  ) : hasRateCardContent(draftRateCard) ? (
+                    <RateCardView rateCard={draftRateCard} compact title="Rate Card to Attach" />
+                  ) : (
+                    <div className="rounded-lg border border-dashed border-white/15 p-3 text-xs text-gray-400 flex items-center justify-between gap-2">
+                      <span>No commercials saved on your profile yet.</span>
+                      <Link
+                        href="/dashboard/commercials"
+                        className="text-peacock-teal hover:underline font-medium shrink-0"
+                      >
+                        Set up Commercials →
+                      </Link>
+                    </div>
+                  )
+                )}
               </div>
 
               {/* Actions */}
@@ -564,11 +648,11 @@ export default function BrandDealsPage() {
                 >
                   Cancel
                 </button>
-                {!pitchMessage.trim() && (
+                {!pitchMessage.trim() && !attachRateCard && (
                   <button
                     type="button"
                     disabled={pending === selectedDealForPitch.opportunity_id}
-                    onClick={() => handleSubmitInterest(selectedDealForPitch, undefined)}
+                    onClick={() => handleSubmitInterest(selectedDealForPitch, undefined, false)}
                     className="rounded-xl border border-peacock-teal/40 bg-peacock-teal/10 px-4 py-2.5 text-sm font-medium text-peacock-teal hover:bg-peacock-teal hover:text-peacock-on-teal transition cursor-pointer disabled:opacity-60"
                   >
                     Apply without message
@@ -580,7 +664,8 @@ export default function BrandDealsPage() {
                   onClick={() =>
                     handleSubmitInterest(
                       selectedDealForPitch,
-                      pitchMessage.trim() || undefined
+                      pitchMessage.trim() || undefined,
+                      attachRateCard
                     )
                   }
                   className="flex items-center gap-2 rounded-xl bg-peacock-teal px-5 py-2.5 text-sm font-semibold text-peacock-on-teal hover:brightness-110 transition cursor-pointer shadow-md disabled:opacity-60"

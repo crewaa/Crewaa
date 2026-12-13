@@ -56,6 +56,9 @@ const SHARED_PREFIXES = [
 
 export function isRouteAllowed(role: Role, pathname: string): boolean {
   if (SHARED_PREFIXES.some((p) => pathname.startsWith(p))) return true
+  if (pathname === "/dashboard/commercials" || pathname.startsWith("/dashboard/commercials/")) {
+    return role === "INFLUENCER"
+  }
   // V3 parts (Grow, AI Influencers, Marketing Suite, Crew) are role-specific.
   if (partPrefixesForRole(role).some((p) => pathname === p || pathname.startsWith(p + "/"))) return true
   return pathname.startsWith(HOME_FOR_ROLE[role])

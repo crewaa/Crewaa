@@ -1,4 +1,5 @@
 import { api } from "./axios"
+import { RateCard, normalizeRateCardPayload } from "./rate-card"
 
 export interface Counterpart {
   user_id: number
@@ -12,6 +13,7 @@ export interface MessageOut {
   id: number
   sender_id: number
   body: string
+  rate_card?: RateCard | null
   created_at: string
   read_at?: string
   is_mine: boolean
@@ -31,6 +33,8 @@ export interface ThreadDetail {
   counterpart: Counterpart
   interest_status: string
   messages: MessageOut[]
+  shared_rate_card?: RateCard | null
+  creator_rate_card?: RateCard | null
 }
 
 export async function listThreads(): Promise<ThreadSummary[]> {
@@ -43,8 +47,16 @@ export async function getThread(interestId: number): Promise<ThreadDetail> {
   return res.data
 }
 
-export async function sendMessage(interestId: number, body: string): Promise<MessageOut> {
-  const res = await api.post(`/messages/threads/${interestId}`, { body })
+export async function sendMessage(
+  interestId: number,
+  body: string,
+  options?: { attach_saved_rate_card?: boolean; rate_card?: RateCard | null }
+): Promise<MessageOut> {
+  const res = await api.post(`/messages/threads/${interestId}`, {
+    body,
+    attach_saved_rate_card: options?.attach_saved_rate_card ?? false,
+    rate_card: options?.rate_card ? normalizeRateCardPayload(options.rate_card) : undefined,
+  })
   return res.data
 }
 
