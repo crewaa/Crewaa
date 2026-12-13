@@ -1,4 +1,10 @@
 import axios from "axios"
+import {
+  clearSessionTokens,
+  getAccessToken,
+  getRefreshToken,
+  setSessionTokens,
+} from "./token-storage"
 
 export const api = axios.create({
   baseURL: process.env.NEXT_PUBLIC_API_URL,
@@ -28,11 +34,9 @@ export class ApiError extends Error {
 // Attach the bearer token. Registered before the response interceptor so the
 // ordering reads in request → response order.
 api.interceptors.request.use((config) => {
-  if (typeof window !== "undefined") {
-    const token = localStorage.getItem("access_token")
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`
-    }
+  const token = getAccessToken()
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`
   }
   return config
 })
@@ -97,17 +101,24 @@ const NO_REFRESH = ["/auth/login", "/auth/signup", "/auth/refresh", "/auth/googl
 
 async function refreshAccessToken(): Promise<string> {
   if (!refreshInFlight) {
+    const tabRefreshToken = getRefreshToken()
     refreshInFlight = axios
       .post(
         `${process.env.NEXT_PUBLIC_API_URL}/auth/refresh`,
         {},
         // A bare axios instance, not `api`: going through `api` would re-enter
         // this same interceptor and recurse if the refresh itself 401s.
-        { withCredentials: true },
+        {
+          withCredentials: true,
+          ...(tabRefreshToken
+            ? { headers: { "x-refresh-token": tabRefreshToken } }
+            : {}),
+        },
       )
       .then((res) => {
         const token = res.data.access_token as string
-        localStorage.setItem("access_token", token)
+        const nextRefresh = res.data.refresh_token as string | undefined
+        setSessionTokens(token, nextRefresh)
         return token
       })
       .finally(() => {
@@ -127,9 +138,11 @@ api.interceptors.response.use(
         | (typeof error.config & { _retried?: boolean })
         | undefined
 
+      const hasTabSession = Boolean(getRefreshToken() || getAccessToken())
       const canRetry =
         status === 401 &&
         typeof window !== "undefined" &&
+        hasTabSession &&
         config &&
         !config._retried &&
         !NO_REFRESH.some((path) => (config.url ?? "").includes(path))
@@ -151,7 +164,7 @@ api.interceptors.response.use(
       // 401 with no way back: the token is missing, expired beyond refresh, or
       // revoked. Clear it so the app stops retrying with a dead credential.
       if (status === 401 && typeof window !== "undefined") {
-        localStorage.removeItem("access_token")
+        clearSessionTokens()
       }
 
       throw new ApiError(detail, status)

@@ -26,6 +26,7 @@ class GoogleAuthResponse(BaseModel):
     access_token: Optional[str] = None
     token_type: str = "bearer"
     role: Optional[str] = None
+    refresh_token: Optional[str] = None
     # If the user is brand new → these are populated
     needs_password: bool = False
     setup_token: Optional[str] = None

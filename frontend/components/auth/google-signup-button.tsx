@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation"
 import { api } from "@/lib/axios"
 import { errorMessage } from "@/lib/types"
 import { useToast } from "@/components/ui/toast"
+import { setSessionTokens } from "@/lib/token-storage"
 
 type Role = "BRAND" | "INFLUENCER"
 
@@ -44,7 +45,7 @@ export function GoogleAuthButton({ role }: { role?: Role }) {
             }
 
             // Returning user who already has a password — go straight to dashboard
-            localStorage.setItem("access_token", data.access_token)
+            setSessionTokens(data.access_token, data.refresh_token)
             router.push(
               data.role === "BRAND"
                 ? "/dashboard/brand"

@@ -156,7 +156,9 @@ async def google_login(
     # session for an account nobody has finished securing. `google_auth`
     # returns the user only in the branch where that is true.
     if user is not None:
-        _set_refresh_cookie(response, issue_refresh_token(user))
+        refresh_token = issue_refresh_token(user)
+        _set_refresh_cookie(response, refresh_token)
+        result["refresh_token"] = refresh_token
 
     return result
 
@@ -174,8 +176,9 @@ async def set_password(
     access_token, role, user = await set_password_service(
         db, data.setup_token, data.password
     )
-    _set_refresh_cookie(response, issue_refresh_token(user))
-    return {"access_token": access_token, "role": role}
+    refresh_token = issue_refresh_token(user)
+    _set_refresh_cookie(response, refresh_token)
+    return {"access_token": access_token, "role": role, "refresh_token": refresh_token}
 
 
 @router.post(
@@ -198,7 +201,7 @@ async def refresh(
     Deliberately not behind `get_current_user`: the whole point is to be
     callable when the access token has already expired.
     """
-    refresh_token = request.cookies.get(REFRESH_COOKIE) or request.headers.get("x-refresh-token")
+    refresh_token = request.headers.get("x-refresh-token") or request.cookies.get(REFRESH_COOKIE)
     access_token, role, user = await refresh_access_token(db, refresh_token)
 
     # Rotate on every use. A refresh token that never changes is a single
@@ -234,7 +237,7 @@ async def logout(
     trying to end a session that is already over, and reporting that as an
     error gives them nothing to do about it.
     """
-    token = request.cookies.get(REFRESH_COOKIE) or request.headers.get("x-refresh-token")
+    token = request.headers.get("x-refresh-token") or request.cookies.get(REFRESH_COOKIE)
     if token:
         try:
             _, _, user = await refresh_access_token(db, token)

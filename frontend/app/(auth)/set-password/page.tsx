@@ -6,7 +6,9 @@ import { setPassword } from "@/lib/auth"
 import { Card } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { PasswordInput } from "@/components/ui/password-input"
 import { Label } from "@/components/ui/label"
+import { setSessionTokens } from "@/lib/token-storage"
 import { FadeIn } from "@/components/motion/fade-in"
 import { errorMessage } from "@/lib/types"
 import { AuthBrand } from "@/components/auth/auth-brand"
@@ -40,7 +42,7 @@ function SetPasswordForm() {
     setLoading(true)
     try {
       const data = await setPassword({ setup_token: setupToken, password })
-      localStorage.setItem("access_token", data.access_token)
+      setSessionTokens(data.access_token, data.refresh_token)
       router.push(data.role === "BRAND" ? "/dashboard/brand" : "/dashboard/influencer")
     } catch (err) {
       setError(errorMessage(err, "Something went wrong. Please try again."))
@@ -81,9 +83,9 @@ function SetPasswordForm() {
                 <Label htmlFor="password" className="text-gray-300">
                   Password
                 </Label>
-                <Input
+                <PasswordInput
                   id="password"
-                  type="password"
+                  autoComplete="new-password"
                   placeholder="At least 8 characters"
                   value={password}
                   onChange={(e) => setPasswordValue(e.target.value)}
@@ -97,9 +99,9 @@ function SetPasswordForm() {
                 <Label htmlFor="confirm" className="text-gray-300">
                   Confirm password
                 </Label>
-                <Input
+                <PasswordInput
                   id="confirm"
-                  type="password"
+                  autoComplete="new-password"
                   placeholder="Repeat your password"
                   value={confirm}
                   onChange={(e) => setConfirm(e.target.value)}

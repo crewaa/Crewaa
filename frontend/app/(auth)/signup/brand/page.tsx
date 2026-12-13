@@ -7,7 +7,9 @@ import { Card } from "@/components/ui/card"
 import { useRouter } from "next/navigation"
 import { signup } from "@/lib/auth"
 import { Input } from "@/components/ui/input"
+import { PasswordInput } from "@/components/ui/password-input"
 import { Label } from "@/components/ui/label"
+import { setSessionTokens } from "@/lib/token-storage"
 import Link from "next/link"
 import { GoogleAuthButton } from "@/components/auth/google-signup-button"
 import { errorMessage } from "@/lib/types"
@@ -36,7 +38,7 @@ export default function BrandSignupPage() {
         role: "BRAND",
       })
 
-      localStorage.setItem("access_token", data.access_token)
+      setSessionTokens(data.access_token, data.refresh_token)
       router.push("/dashboard/brand-profile")
     } catch (err) {
       setError(errorMessage(err, "Signup failed. Please try again."))
@@ -81,10 +83,10 @@ export default function BrandSignupPage() {
 
         <div className="space-y-2">
           <Label htmlFor="password" className="text-gray-300">Password</Label>
-          <Input
+          <PasswordInput
             id="password"
             name="password"
-            type="password"
+            autoComplete="new-password"
             required
             className="bg-white/5 border-white/10 text-white focus-visible:ring-white/20"
           />

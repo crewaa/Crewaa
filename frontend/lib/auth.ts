@@ -1,4 +1,5 @@
 import { api } from "./axios"
+import { clearSessionTokens, getRefreshToken } from "./token-storage"
 
 export async function signup(data: {
   email: string
@@ -18,10 +19,17 @@ export async function login(data: {
 }
 
 export async function logout() {
-  await api.post("/auth/logout")
-
-  // Clear access token
-  localStorage.removeItem("access_token")
+  const refreshToken = getRefreshToken()
+  try {
+    await api.post(
+      "/auth/logout",
+      undefined,
+      refreshToken ? { headers: { "x-refresh-token": refreshToken } } : undefined,
+    )
+  } finally {
+    // Clear this tab's tokens without affecting other open tabs.
+    clearSessionTokens()
+  }
 }
 
 export async function setPassword(data: {

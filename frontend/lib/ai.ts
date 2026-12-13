@@ -1,4 +1,5 @@
 import { api } from "./axios"
+import { getAccessToken } from "./token-storage"
 import type { AuthenticitySummary } from "./authenticity"
 import { RateCard, normalizeRateCardPayload } from "./rate-card"
 
@@ -43,8 +44,7 @@ export async function streamBrandDeals(
   onDeal: (deal: unknown) => void,
   signal?: AbortSignal
 ): Promise<{ total: number; generated_at?: string }> {
-  const token =
-    typeof window !== "undefined" ? localStorage.getItem("access_token") : null
+  const token = getAccessToken()
 
   const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/ai/brand-deals/stream`, {
     method: "POST",

@@ -8,7 +8,9 @@ import { login } from "@/lib/auth"
 import { errorMessage } from "@/lib/types"
 import { SLOW_REQUEST_MESSAGE, useSlowRequestHint } from "@/lib/slow-request"
 import { Input } from "@/components/ui/input"
+import { PasswordInput } from "@/components/ui/password-input"
 import { Label } from "@/components/ui/label"
+import { setSessionTokens } from "@/lib/token-storage"
 import { FadeIn } from "@/components/motion/fade-in"
 import Link from "next/link"
 import { GoogleAuthButton } from "../../../components/auth/google-signup-button"
@@ -36,7 +38,7 @@ export default function LoginPage() {
     try {
       const data = await login({ email, password })
 
-      localStorage.setItem("access_token", data.access_token)
+      setSessionTokens(data.access_token, data.refresh_token)
 
       router.push(
         data.role === "ADMIN"
@@ -86,10 +88,9 @@ export default function LoginPage() {
 
         <div className="space-y-2">
           <Label htmlFor="password" className="text-gray-300">Password</Label>
-          <Input
+          <PasswordInput
             id="password"
             name="password"
-            type="password"
             autoComplete="current-password"
             required
             className="bg-white/5 border-white/10 text-white focus-visible:ring-white/20"
