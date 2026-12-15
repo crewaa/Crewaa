@@ -1,35 +1,33 @@
 "use client"
 
 import Link from "next/link"
-import { ArrowRight, ArrowUpRight, Lock, type LucideIcon } from "lucide-react"
+import { Lock } from "lucide-react"
 
 /**
- * Minimalist studio tool card.
+ * A studio feature card.
  *
- * `locked` explains an incomplete-profile prerequisite up front and routes
- * straight to setup rather than letting a user hit a 404 downstream.
+ * `locked` exists because of a real onboarding dead end: a brand-new creator
+ * landed here with no profile, clicked "Analyze Profile", waited ~7 seconds and
+ * got a raw 404 telling them to complete a profile — with no link to it. A
+ * locked card explains the prerequisite up front and links straight to it.
  */
 export function AICard({
   title,
   description,
   action,
   badge,
-  eyebrow,
-  icon: Icon,
+  accent = "indigo",
   href,
   onClick,
   locked = false,
   lockedReason,
   lockedHref,
   lockedAction,
-  className = "",
 }: {
   title: string
   description: string
   action?: string
   badge?: string
-  eyebrow?: string
-  icon?: LucideIcon
   accent?: "indigo" | "cyan" | "amber" | "ai" | "suite" | "crew"
   href?: string
   onClick?: () => void
@@ -38,105 +36,74 @@ export function AICard({
   lockedReason?: string
   lockedHref?: string
   lockedAction?: string
-  className?: string
 }) {
-  const baseCard =
-    "group relative flex flex-col justify-between rounded-xl border border-white/10 bg-[#111114] p-6 text-left transition-all duration-200"
+  const accents = {
+    indigo: "from-indigo-500/20 via-indigo-400/10",
+    cyan: "from-cyan-500/20 via-cyan-400/10",
+    amber: "from-amber-500/20 via-amber-400/10",
+    ai: "from-part-ai/20 via-part-ai/10",
+    suite: "from-part-suite/20 via-part-suite/10",
+    crew: "from-part-crew/20 via-part-crew/10",
+  }
 
-  const inner = (
-    <>
-      <div className="space-y-4">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            {Icon && (
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] text-zinc-200 transition group-hover:border-white/20 group-hover:text-white">
-                <Icon className="h-4 w-4" aria-hidden="true" />
-              </span>
-            )}
-            {eyebrow && (
-              <span className="font-mono text-[11px] uppercase tracking-widest text-zinc-500">
-                {eyebrow}
-              </span>
-            )}
-          </div>
+  const buttonClass =
+    "rounded-full bg-peacock-teal px-8 py-3 text-sm font-semibold text-peacock-on-teal shadow-[0_10px_30px_-12px_rgba(38,189,176,0.7)] transition hover:-translate-y-0.5 hover:bg-indigo-400 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-peacock-teal/60"
 
-          {badge ? (
-            <span className="rounded-md border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[11px] font-medium text-zinc-400">
+  return (
+    <div
+      className={`relative overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-br from-peacock-surface to-peacock-deep px-8 py-10 text-center transition-all duration-300 ${
+        locked ? "opacity-80" : "hover:-translate-y-1 hover:shadow-2xl"
+      }`}
+    >
+      <div className={`absolute inset-0 bg-gradient-to-br ${accents[accent]} to-transparent`} />
+
+      <div className="relative z-10 space-y-6">
+        <h3 className="text-2xl font-semibold tracking-tight md:text-3xl">{title}</h3>
+
+        <p className="mx-auto max-w-md text-base text-gray-300 md:text-lg">{description}</p>
+
+        {badge && (
+          <div className="flex justify-center">
+            <span className="rounded-full bg-white/10 px-4 py-1 text-sm text-gray-300">
               {badge}
             </span>
-          ) : locked ? (
-            <Lock className="h-4 w-4 text-zinc-500" aria-hidden="true" />
-          ) : (
-            <ArrowUpRight
-              className="h-4 w-4 text-zinc-600 transition duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-white"
-              aria-hidden="true"
-            />
-          )}
-        </div>
+          </div>
+        )}
 
-        <div>
-          <h3 className="font-display text-xl font-semibold tracking-tight text-white">
-            {title}
-          </h3>
-          <p className="mt-1.5 text-sm leading-relaxed text-zinc-400">
-            {description}
-          </p>
-        </div>
-      </div>
-
-      <div className="mt-6 pt-4 border-t border-white/[0.06]">
         {locked ? (
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs text-zinc-500">
+          <div className="space-y-4">
+            <p className="mx-auto flex max-w-sm items-center justify-center gap-2 rounded-lg border border-amber-500/25 bg-amber-500/10 px-4 py-2 text-sm text-amber-200">
+              <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               {lockedReason ?? "Complete your profile to unlock"}
-            </span>
+            </p>
             {lockedHref && (
-              <Link
-                href={lockedHref}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-black transition hover:bg-zinc-200"
-              >
-                {lockedAction ?? "Complete profile"}
-                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-              </Link>
+              <div className="flex justify-center">
+                <Link href={lockedHref} className={buttonClass}>
+                  {lockedAction ?? "Complete profile"}
+                </Link>
+              </div>
             )}
           </div>
         ) : (
-          action && (
-            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-300 transition group-hover:text-white">
-              {action}
-              <ArrowRight
-                className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5"
-                aria-hidden="true"
-              />
-            </span>
-          )
+          <>
+            {action && href && (
+              <div className="flex justify-center">
+                <Link href={href} className={buttonClass}>
+                  {action}
+                </Link>
+              </div>
+            )}
+
+            {action && !href && (
+              <div className="flex justify-center">
+                <button onClick={onClick} className={buttonClass} disabled={!onClick}>
+                  {action}
+                </button>
+              </div>
+            )}
+          </>
         )}
       </div>
-    </>
+    </div>
   )
-
-  if (!locked && href) {
-    return (
-      <Link
-        href={href}
-        className={`${baseCard} hover:border-white/25 hover:bg-[#151519] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 ${className}`}
-      >
-        {inner}
-      </Link>
-    )
-  }
-
-  if (!locked && onClick) {
-    return (
-      <button
-        type="button"
-        onClick={onClick}
-        className={`${baseCard} w-full cursor-pointer hover:border-white/25 hover:bg-[#151519] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 ${className}`}
-      >
-        {inner}
-      </button>
-    )
-  }
-
-  return <div className={`${baseCard} ${locked ? "opacity-85" : ""} ${className}`}>{inner}</div>
 }

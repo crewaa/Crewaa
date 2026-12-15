@@ -49,19 +49,16 @@ export default function InfluencerSignupPage() {
 
   return (
     <FadeIn>
-    <main className="min-h-screen flex items-center justify-center px-6 py-12 bg-[#09090B]">
+    <main className="min-h-screen flex items-center justify-center px-6 bg-peacock-bg bg-[radial-gradient(60%_50%_at_50%_0%,rgba(38,189,176,0.10),transparent_70%)]">
     <div className="flex flex-col w-full max-w-sm">
       <AuthBrand />
-    <Card className="w-full max-w-sm bg-[#111114] border-white/10 p-7 sm:p-8 shadow-2xl">
-      <div className="space-y-1.5 mb-6">
-        <span className="inline-flex items-center rounded-md border border-white/10 bg-white/[0.04] px-2.5 py-0.5 font-mono text-[11px] uppercase tracking-wider text-zinc-400">
-          Creator Account
-        </span>
-        <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight text-white">
-          Join as a creator
+    <Card className="w-full max-w-sm bg-peacock-surface border-white/10 p-8">
+      <div className="space-y-2 mb-6">
+        <h1 className="text-2xl font-display font-medium text-white">
+          Create Influencer Account
         </h1>
-        <p className="text-sm text-zinc-400">
-          Get matched with vetted brands &amp; track your growth
+        <p className="text-sm text-gray-400">
+          Sign Up to continue to your account
         </p>
       </div>
 
@@ -98,9 +95,9 @@ export default function InfluencerSignupPage() {
         <Button
           type="submit"
           disabled={loading}
-          className="w-full mt-2 font-semibold"
+          className="w-full bg-indigo-600 hover:bg-indigo-400 text-indigo-950 mt-2 disabled:opacity-60"
         >
-          {loading ? "Creating account..." : "Create Creator Account"}
+          {loading ? "Creating account..." : "Sign up"}
         </Button>
 
         {slow && (
@@ -120,7 +117,7 @@ export default function InfluencerSignupPage() {
           </div>
         </div>
 
-        <div className="flex justify-center">
+        <div className="ml-5">
           <GoogleAuthButton role="INFLUENCER" />
         </div>
       </div>

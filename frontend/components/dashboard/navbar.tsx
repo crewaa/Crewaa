@@ -34,7 +34,7 @@ function activeHrefOf(items: NavLink[], pathname: string) {
 }
 
 const focusRing =
-  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40";
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-peacock-teal/60";
 
 export default function DashboardNavbar({ user }: { user: CurrentUser }) {
   const router = useRouter();
@@ -67,20 +67,18 @@ export default function DashboardNavbar({ user }: { user: CurrentUser }) {
         key={id}
         href={href}
         aria-current={active ? "page" : undefined}
-        className={`group relative flex shrink-0 items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-medium tracking-wide transition ${focusRing} ${
-          active
-            ? "border border-white/15 bg-white/[0.09] text-white shadow-sm"
-            : "border border-transparent text-gray-400 hover:bg-white/[0.04] hover:text-white"
+        className={`group relative flex shrink-0 items-center gap-2 rounded-full px-3.5 py-1.5 text-sm transition ${focusRing} ${
+          active ? "bg-white/[0.07] text-white" : "text-gray-400 hover:text-white"
         }`}
       >
         <span
           className={`h-2 w-2 rounded-full ${part.dot} ${
-            active ? "shadow-[0_0_12px_currentColor]" : "opacity-75 group-hover:opacity-100"
+            active ? "shadow-[0_0_10px_currentColor]" : "opacity-70 group-hover:opacity-100"
           }`}
         />
         <span className="whitespace-nowrap">{part.name}</span>
         {part.soon && (
-          <span className="rounded-full bg-white/[0.06] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider leading-none text-gray-400">
+          <span className="rounded-full border border-white/10 px-1.5 text-[10px] leading-4 text-gray-400">
             Soon
           </span>
         )}
@@ -94,7 +92,7 @@ export default function DashboardNavbar({ user }: { user: CurrentUser }) {
       variants={fadeSlideUp}
       initial="hidden"
       animate="visible"
-      className="sticky top-0 z-50 border-b border-white/10 bg-[#09090B]/85 backdrop-blur-xl"
+      className="sticky top-0 z-50 border-b border-white/10 bg-peacock-bg/85 backdrop-blur-md"
     >
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-6">
         <button
@@ -170,18 +168,16 @@ function PageLinks({
             key={href}
             href={href}
             aria-current={isActive ? "page" : undefined}
-            className={`relative flex shrink-0 items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition ${focusRing} ${
-              isActive
-                ? "bg-white/[0.08] text-white"
-                : "text-zinc-400 hover:bg-white/[0.04] hover:text-white"
+            className={`relative flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm transition ${focusRing} ${
+              isActive ? "text-white" : "text-gray-400 hover:bg-white/5 hover:text-white"
             }`}
           >
-            <Icon className={`h-4 w-4 transition ${isActive ? "text-white" : ""}`} />
+            <Icon className={`h-4 w-4 ${isActive ? "text-peacock-teal" : ""}`} />
             <span>{label}</span>
             {isActive && (
               <motion.span
                 layoutId="page-underline"
-                className="absolute inset-x-3 -bottom-1.5 h-0.5 rounded-full bg-white"
+                className="absolute inset-x-3 -bottom-1.5 h-0.5 rounded-full bg-peacock-teal"
                 transition={{ type: "spring", stiffness: 500, damping: 40 }}
               />
             )}

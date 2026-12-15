@@ -9,8 +9,8 @@
   --line: var(--pk-line); --text: var(--pk-text); --muted: var(--pk-muted);
   --teal: var(--pk-teal); --on-teal: var(--pk-on-teal); --gold: var(--pk-gold); --gold-hi: var(--pk-gold-hi);
   --blue: var(--pk-blue); --ok: var(--pk-ok); --warn: var(--pk-warn);
-  --c-collabs: #FAFAFA; --c-grow: #D4D4D8; --c-ai: #A1A1AA; --c-suite: #E4E4E7; --c-crew: #D4D4D8;
-  --display: var(--font-display), var(--font-sans), system-ui, sans-serif;
+  --c-collabs: #26BDB0; --c-grow: #D8B45A; --c-ai: #8FA8FF; --c-suite: #EE8A6B; --c-crew: #B49CF0;
+  --display: var(--font-display), "Didot", "Bodoni 72", Georgia, serif;
   --body: var(--font-sans), "Segoe UI", system-ui, sans-serif;
   --ease: cubic-bezier(.16, 1, .3, 1);
   background: var(--bg); color: var(--text); font-family: var(--body); font-size: 17px; line-height: 1.6;
@@ -24,7 +24,7 @@
 
 /* ---------- nav ---------- */
 .site .nav { position: fixed; left: 0; right: 0; top: 0; z-index: 50; padding: 18px 0; transition: background .5s var(--ease), padding .5s var(--ease), border-color .5s; border-bottom: 1px solid transparent; }
-.site .nav.solid, .site .nav.open { background: rgba(9, 9, 11, .86); backdrop-filter: blur(18px) saturate(1.1); -webkit-backdrop-filter: blur(18px) saturate(1.1); padding: 12px 0; border-color: rgba(255, 255, 255, .1); }
+.site .nav.solid, .site .nav.open { background: rgba(5, 20, 25, .82); backdrop-filter: blur(18px) saturate(1.3); -webkit-backdrop-filter: blur(18px) saturate(1.3); padding: 12px 0; border-color: rgba(28, 59, 67, .6); }
 .site .nav .wrap { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
 .site .nav .logo img { height: 34px; width: auto; display: block; }
 .site .nav .links { display: flex; gap: 26px; font-size: 15px; }
@@ -50,9 +50,9 @@
 /* ---------- buttons ---------- */
 .site .btn { position: relative; display: inline-flex; align-items: center; gap: 10px; font-weight: 600; font-size: 16px; padding: 15px 26px; border-radius: 999px; border: 1px solid transparent; cursor: pointer; overflow: hidden; isolation: isolate; transition: transform .5s var(--ease), box-shadow .5s var(--ease), border-color .3s, background .3s; font-family: var(--body); }
 .site .btn.sm { font-size: 14.5px; padding: 10px 18px; }
-.site .btn.p { background: #FAFAFA; color: #09090B; box-shadow: 0 8px 30px -12px rgba(255, 255, 255, .45); }
-.site .btn.p::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(110deg, transparent 30%, rgba(0, 0, 0, .08) 50%, transparent 70%); transform: translateX(-120%); transition: transform .9s var(--ease); }
-.site .btn.p:hover { transform: translateY(-2px); box-shadow: 0 14px 36px -14px rgba(255, 255, 255, .6); }
+.site .btn.p { background: var(--teal); color: var(--on-teal); box-shadow: 0 10px 40px -12px rgba(38, 189, 176, .7); }
+.site .btn.p::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, .55) 50%, transparent 70%); transform: translateX(-120%); transition: transform .9s var(--ease); }
+.site .btn.p:hover { transform: translateY(-2px); box-shadow: 0 18px 50px -14px rgba(38, 189, 176, .85); }
 .site .btn.p:hover::before { transform: translateX(120%); }
 .site .btn.line { border-color: rgba(234, 244, 243, .22); color: var(--text); background: transparent; }
 .site .btn.line:hover { border-color: var(--gold); transform: translateY(-2px); }
@@ -71,10 +71,11 @@
 /* ---------- hero ---------- */
 .site .hero { position: relative; min-height: min(940px, 100svh); padding: 150px 0 80px; display: flex; align-items: center; overflow: hidden; isolation: isolate; }
 .site .hero::before { content: ""; position: absolute; inset: 0; z-index: -2; background:
-  radial-gradient(55% 65% at 70% 40%, rgba(255, 255, 255, .06), transparent 65%),
-  radial-gradient(45% 55% at 15% 90%, rgba(255, 255, 255, .03), transparent 70%),
+  radial-gradient(60% 70% at 72% 45%, rgba(38, 189, 176, .16), transparent 65%),
+  radial-gradient(40% 50% at 85% 80%, rgba(79, 179, 217, .10), transparent 70%),
+  radial-gradient(50% 60% at 10% 100%, rgba(216, 180, 90, .07), transparent 70%),
   linear-gradient(180deg, var(--bg-deep), var(--bg) 70%); }
-.site .hero .spot { position: absolute; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(420px circle at var(--mx, 70%) var(--my, 40%), rgba(255, 255, 255, .04), transparent 70%); }
+.site .hero .spot { position: absolute; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(420px circle at var(--mx, 70%) var(--my, 40%), rgba(216, 180, 90, .07), transparent 70%); }
 .site .hero .wrap { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 40px; align-items: center; }
 @media (max-width: 960px) { .site .hero { padding-top: 120px; min-height: 0; } .site .hero .wrap { grid-template-columns: 1fr; } .site .stage { order: -1; max-width: 460px; margin: 0 auto; } }
 .site .intro { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 15px; margin-bottom: 26px; }
@@ -146,7 +147,7 @@
 .site .pname-big { position: absolute; left: 28px; top: 24px; font-size: 14px; color: var(--c); display: flex; align-items: center; gap: 10px; transition: color .6s; z-index: 2; }
 .site .pname-big i { width: 8px; height: 8px; border-radius: 50%; background: var(--c); box-shadow: 0 0 16px var(--c); }
 .site .pcount { position: absolute; right: 28px; top: 24px; font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; z-index: 2; }
-.site .glass { background: rgba(17, 17, 20, .82); border: 1px solid rgba(255, 255, 255, .1); border-radius: 18px; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); box-shadow: 0 20px 50px -28px rgba(0, 0, 0, .85); }
+.site .glass { background: rgba(7, 26, 31, .66); border: 1px solid rgba(143, 176, 176, .16); border-radius: 18px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
 .site .sc-collab { position: relative; width: min(400px, 100%); height: 260px; }
 .site .sc-collab .p { position: absolute; display: flex; align-items: center; gap: 12px; padding: 12px 16px; }
 .site .sc-collab .p .av { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; color: #03201C; }
