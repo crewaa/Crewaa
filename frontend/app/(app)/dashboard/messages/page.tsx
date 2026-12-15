@@ -58,12 +58,8 @@ export default function MessagesPage() {
   }, [])
 
   return (
-    <div className="relative overflow-hidden">
-      <div className="absolute inset-0 -z-10">
-        <div className="absolute top-[-20%] left-1/2 h-[600px] w-[600px] -translate-x-1/2 rounded-full bg-indigo-500/15 blur-[160px]" />
-      </div>
-
-      <main className="relative z-10 mx-auto max-w-5xl px-6 py-12">
+    <div className="relative">
+      <main className="mx-auto max-w-5xl px-6 py-12">
         <button
           onClick={() => router.push("/dashboard")}
           className="mb-8 flex items-center gap-2 text-sm text-gray-400 transition hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
@@ -71,9 +67,9 @@ export default function MessagesPage() {
           <ArrowLeft className="h-4 w-4" /> Back to Dashboard
         </button>
 
-        <h1 className="mb-3 text-4xl font-display font-medium md:text-5xl">Messages</h1>
-        <p className="mb-10 text-lg text-gray-400">
-          Conversations with brands and creators you&apos;ve connected with.
+        <h1 className="mb-2 text-4xl font-display font-semibold tracking-tight md:text-5xl">Messages</h1>
+        <p className="mb-10 text-base text-gray-400 sm:text-lg">
+          Your active deal threads — chat, negotiate offers, verify deliverables, and settle invoices.
         </p>
 
         {loading && (
@@ -108,7 +104,7 @@ export default function MessagesPage() {
               <button
                 key={t.interest_id}
                 onClick={() => router.push(`/dashboard/messages/${t.interest_id}`)}
-                className="w-full rounded-2xl border border-white/10 bg-gradient-to-br from-peacock-surface to-peacock-deep p-6 text-left transition hover:border-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+                className="w-full rounded-xl border border-white/10 bg-[#111114] p-5 sm:p-6 text-left transition hover:border-white/25 hover:bg-[#151519] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
               >
                 <div className="flex flex-wrap items-center justify-between gap-4">
                   <div className="flex items-center gap-4 min-w-0 flex-1">

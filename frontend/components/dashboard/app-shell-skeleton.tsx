@@ -20,15 +20,18 @@ export function AppShellSkeleton() {
       </div>
 
       {/* Content placeholder */}
-      <div className="mx-auto max-w-6xl px-6 py-16">
-        <div className="h-10 w-64 animate-pulse rounded-lg bg-white/10" />
-        <div className="mt-4 h-4 w-96 max-w-full animate-pulse rounded bg-white/5" />
+      <div className="mx-auto max-w-6xl px-6 py-12">
+        <div className="h-6 w-32 animate-pulse rounded-full bg-white/10" />
+        <div className="mt-4 h-10 w-72 animate-pulse rounded-xl bg-white/10" />
+        <div className="mt-3 h-4 w-96 max-w-full animate-pulse rounded-lg bg-white/5" />
 
-        <div className="mt-16 grid gap-8 md:grid-cols-3">
+        <div className="mt-8 h-24 animate-pulse rounded-2xl border border-white/[0.06] bg-white/[0.02]" />
+
+        <div className="mt-8 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
           {[0, 1, 2].map((i) => (
             <div
               key={i}
-              className="h-56 animate-pulse rounded-2xl border border-white/5 bg-white/[0.03]"
+              className="h-56 animate-pulse rounded-2xl border border-white/[0.06] bg-white/[0.03]"
             />
           ))}
         </div>

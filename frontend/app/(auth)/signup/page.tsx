@@ -34,7 +34,7 @@ const roles = [
 export default function SignupPage() {
   const reduce = useReducedMotion()
   return (
-    <main className="flex min-h-screen items-center justify-center bg-peacock-bg bg-[radial-gradient(60%_50%_at_50%_0%,rgba(38,189,176,0.10),transparent_70%)] px-6 py-16">
+    <main className="flex min-h-screen items-center justify-center bg-[#09090B] px-6 py-16">
       <motion.div
         initial={reduce ? false : { opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
@@ -43,8 +43,8 @@ export default function SignupPage() {
       >
         <AuthBrand />
 
-        <h1 className="text-center font-display text-4xl font-medium text-white md:text-5xl">Join the crew.</h1>
-        <p className="mt-3 text-center text-gray-400">Tell us which side you&apos;re on.</p>
+        <h1 className="text-center font-display text-4xl font-semibold tracking-tight text-white md:text-5xl">Join the crew.</h1>
+        <p className="mt-3 text-center text-gray-400">Pick your side — you can collaborate in minutes.</p>
 
         <div className="mt-12 grid gap-5 sm:grid-cols-2">
           {roles.map((role, i) => {
@@ -58,7 +58,7 @@ export default function SignupPage() {
               >
                 <Link
                   href={role.href}
-                  className="group relative flex h-full flex-col overflow-hidden rounded-2xl border border-white/10 bg-peacock-surface p-7 transition duration-300 hover:-translate-y-1 hover:border-white/25"
+                  className="group relative flex h-full flex-col overflow-hidden rounded-xl border border-white/10 bg-[#111114] p-7 transition duration-200 hover:border-white/30 hover:bg-[#151519]"
                 >
                   <span
                     aria-hidden

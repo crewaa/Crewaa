@@ -6,8 +6,8 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-instrument-sans);
-  --font-display: var(--font-bodoni-moda);
+  --font-sans: var(--font-plus-jakarta);
+  --font-display: var(--font-bricolage);
   --font-mono: var(--font-geist-mono);
   /* Royal Peacock brand colours (V3) — use these names in new code */
   --color-peacock-bg: var(--pk-bg);
@@ -25,11 +25,11 @@
   --color-peacock-ok: var(--pk-ok);
   --color-peacock-warn: var(--pk-warn);
   --color-peacock-danger: var(--pk-danger);
-  --color-part-collabs: var(--pk-teal);
-  --color-part-grow: var(--pk-gold);
-  --color-part-ai: #8FA8FF;
-  --color-part-suite: #EE8A6B;
-  --color-part-crew: #B49CF0;
+  --color-part-collabs: #FAFAFA;
+  --color-part-grow: #D4D4D8;
+  --color-part-ai: #A1A1AA;
+  --color-part-suite: #D4D4D8;
+  --color-part-crew: #E4E4E7;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -88,43 +88,43 @@
  * New code should prefer the semantic `peacock-*` and `part-*` names above.
  */
 @theme {
-  --color-white: #F2F8F7;
-  --color-black: #020B0E;
+  --color-white: #FAFAFA;
+  --color-black: #050506;
 
-  --color-gray-50:#F2F8F7; --color-gray-100:#E2EEEC; --color-gray-200:#C9DCD9; --color-gray-300:#AFC8C6;
-  --color-gray-400:#8FB0B0; --color-gray-500:#6D9190; --color-gray-600:#4E7171; --color-gray-700:#2E4F55;
-  --color-gray-800:#1C3B43; --color-gray-900:#0D252B; --color-gray-950:#071A1F;
-  --color-slate-50:#F2F8F7; --color-slate-100:#E2EEEC; --color-slate-200:#C9DCD9; --color-slate-300:#AFC8C6;
-  --color-slate-400:#8FB0B0; --color-slate-500:#6D9190; --color-slate-600:#4E7171; --color-slate-700:#2E4F55;
-  --color-slate-800:#1C3B43; --color-slate-900:#0D252B; --color-slate-950:#071A1F;
-  --color-zinc-50:#F2F8F7; --color-zinc-100:#E2EEEC; --color-zinc-200:#C9DCD9; --color-zinc-300:#AFC8C6;
-  --color-zinc-400:#8FB0B0; --color-zinc-500:#6D9190; --color-zinc-600:#4E7171; --color-zinc-700:#2E4F55;
-  --color-zinc-800:#1C3B43; --color-zinc-900:#0D252B; --color-zinc-950:#071A1F;
-  --color-neutral-50:#F2F8F7; --color-neutral-100:#E2EEEC; --color-neutral-200:#C9DCD9; --color-neutral-300:#AFC8C6;
-  --color-neutral-400:#8FB0B0; --color-neutral-500:#6D9190; --color-neutral-600:#4E7171; --color-neutral-700:#2E4F55;
-  --color-neutral-800:#1C3B43; --color-neutral-900:#0D252B; --color-neutral-950:#071A1F;
-  --color-stone-50:#F2F8F7; --color-stone-100:#E2EEEC; --color-stone-200:#C9DCD9; --color-stone-300:#AFC8C6;
-  --color-stone-400:#8FB0B0; --color-stone-500:#6D9190; --color-stone-600:#4E7171; --color-stone-700:#2E4F55;
-  --color-stone-800:#1C3B43; --color-stone-900:#0D252B; --color-stone-950:#071A1F;
+  --color-gray-50:#FAFAFA; --color-gray-100:#F4F4F5; --color-gray-200:#E4E4E7; --color-gray-300:#D4D4D8;
+  --color-gray-400:#A1A1AA; --color-gray-500:#71717A; --color-gray-600:#52525B; --color-gray-700:#3F3F46;
+  --color-gray-800:#27272A; --color-gray-900:#111114; --color-gray-950:#09090B;
+  --color-slate-50:#FAFAFA; --color-slate-100:#F4F4F5; --color-slate-200:#E4E4E7; --color-slate-300:#D4D4D8;
+  --color-slate-400:#A1A1AA; --color-slate-500:#71717A; --color-slate-600:#52525B; --color-slate-700:#3F3F46;
+  --color-slate-800:#27272A; --color-slate-900:#111114; --color-slate-950:#09090B;
+  --color-zinc-50:#FAFAFA; --color-zinc-100:#F4F4F5; --color-zinc-200:#E4E4E7; --color-zinc-300:#D4D4D8;
+  --color-zinc-400:#A1A1AA; --color-zinc-500:#71717A; --color-zinc-600:#52525B; --color-zinc-700:#3F3F46;
+  --color-zinc-800:#27272A; --color-zinc-900:#111114; --color-zinc-950:#09090B;
+  --color-neutral-50:#FAFAFA; --color-neutral-100:#F4F4F5; --color-neutral-200:#E4E4E7; --color-neutral-300:#D4D4D8;
+  --color-neutral-400:#A1A1AA; --color-neutral-500:#71717A; --color-neutral-600:#52525B; --color-neutral-700:#3F3F46;
+  --color-neutral-800:#27272A; --color-neutral-900:#111114; --color-neutral-950:#09090B;
+  --color-stone-50:#FAFAFA; --color-stone-100:#F4F4F5; --color-stone-200:#E4E4E7; --color-stone-300:#D4D4D8;
+  --color-stone-400:#A1A1AA; --color-stone-500:#71717A; --color-stone-600:#52525B; --color-stone-700:#3F3F46;
+  --color-stone-800:#27272A; --color-stone-900:#111114; --color-stone-950:#09090B;
 
-  /* primary: peacock teal. 950 is the dark "on-teal" text colour for solid teal buttons. */
-  --color-indigo-50:#E8FBF8; --color-indigo-100:#C7F4EE; --color-indigo-200:#95E9DE; --color-indigo-300:#5FDACC;
-  --color-indigo-400:#3ECBBE; --color-indigo-500:#26BDB0; --color-indigo-600:#1FA89C; --color-indigo-700:#178A80;
-  --color-indigo-800:#126B63; --color-indigo-900:#0E4D48; --color-indigo-950:#03201C;
+  /* primary: crisp monochrome white. 950 is pure black text on solid white buttons. */
+  --color-indigo-50:#FAFAFA; --color-indigo-100:#F4F4F5; --color-indigo-200:#E4E4E7; --color-indigo-300:#D4D4D8;
+  --color-indigo-400:#E4E4E7; --color-indigo-500:#FAFAFA; --color-indigo-600:#FFFFFF; --color-indigo-700:#D4D4D8;
+  --color-indigo-800:#52525B; --color-indigo-900:#27272A; --color-indigo-950:#09090B;
 
-  /* peacock blue */
-  --color-cyan-50:#EAF7FC; --color-cyan-100:#CDEBF7; --color-cyan-200:#A3DAF0; --color-cyan-300:#7CC9E8;
-  --color-cyan-400:#4FB3D9; --color-cyan-500:#2E9CC8; --color-cyan-600:#227FA8; --color-cyan-700:#1B6587;
-  --color-cyan-800:#164F69; --color-cyan-900:#113B4E; --color-cyan-950:#061F2B;
-  --color-sky-50:#EAF7FC; --color-sky-100:#CDEBF7; --color-sky-200:#A3DAF0; --color-sky-300:#7CC9E8;
-  --color-sky-400:#4FB3D9; --color-sky-500:#2E9CC8; --color-sky-600:#227FA8; --color-sky-700:#1B6587;
-  --color-sky-800:#164F69; --color-sky-900:#113B4E; --color-sky-950:#061F2B;
-  --color-blue-50:#EAF7FC; --color-blue-100:#CDEBF7; --color-blue-200:#A3DAF0; --color-blue-300:#7CC9E8;
-  --color-blue-400:#4FB3D9; --color-blue-500:#2E9CC8; --color-blue-600:#227FA8; --color-blue-700:#1B6587;
-  --color-blue-800:#164F69; --color-blue-900:#113B4E; --color-blue-950:#061F2B;
-  --color-violet-50:#EAF7FC; --color-violet-100:#CDEBF7; --color-violet-200:#A3DAF0; --color-violet-300:#7CC9E8;
-  --color-violet-400:#4FB3D9; --color-violet-500:#2E9CC8; --color-violet-600:#227FA8; --color-violet-700:#1B6587;
-  --color-violet-800:#164F69; --color-violet-900:#113B4E; --color-violet-950:#061F2B;
+  /* secondary accent: cool monochrome silver */
+  --color-cyan-50:#FAFAFA; --color-cyan-100:#F4F4F5; --color-cyan-200:#E4E4E7; --color-cyan-300:#D4D4D8;
+  --color-cyan-400:#D4D4D8; --color-cyan-500:#A1A1AA; --color-cyan-600:#71717A; --color-cyan-700:#52525B;
+  --color-cyan-800:#3F3F46; --color-cyan-900:#27272A; --color-cyan-950:#09090B;
+  --color-sky-50:#FAFAFA; --color-sky-100:#F4F4F5; --color-sky-200:#E4E4E7; --color-sky-300:#D4D4D8;
+  --color-sky-400:#D4D4D8; --color-sky-500:#A1A1AA; --color-sky-600:#71717A; --color-sky-700:#52525B;
+  --color-sky-800:#3F3F46; --color-sky-900:#27272A; --color-sky-950:#09090B;
+  --color-blue-50:#FAFAFA; --color-blue-100:#F4F4F5; --color-blue-200:#E4E4E7; --color-blue-300:#D4D4D8;
+  --color-blue-400:#D4D4D8; --color-blue-500:#A1A1AA; --color-blue-600:#71717A; --color-blue-700:#52525B;
+  --color-blue-800:#3F3F46; --color-blue-900:#27272A; --color-blue-950:#09090B;
+  --color-violet-50:#FAFAFA; --color-violet-100:#F4F4F5; --color-violet-200:#E4E4E7; --color-violet-300:#D4D4D8;
+  --color-violet-400:#D4D4D8; --color-violet-500:#A1A1AA; --color-violet-600:#71717A; --color-violet-700:#52525B;
+  --color-violet-800:#3F3F46; --color-violet-900:#27272A; --color-violet-950:#09090B;
 
   /* secondary: antique gold */
   --color-amber-50:#FBF6E6; --color-amber-100:#F6EBC6; --color-amber-200:#F1DA97; --color-amber-300:#E8CA7A;
@@ -174,22 +174,22 @@
 
 :root {
   --radius: 0.75rem;
-  /* Royal Peacock (V3) */
-  --pk-bg: #071A1F;
-  --pk-deep: #04121A;
-  --pk-surface: #0D252B;
-  --pk-raised: #12303A;
-  --pk-line: #1C3B43;
-  --pk-text: #EAF4F3;
-  --pk-muted: #8FB0B0;
-  --pk-teal: #26BDB0;
-  --pk-on-teal: #03201C;
-  --pk-gold: #D8B45A;
-  --pk-gold-hi: #F1DA97;
-  --pk-blue: #4FB3D9;
-  --pk-ok: #86D36B;
-  --pk-warn: #F29A4A;
-  --pk-danger: #F2716B;
+  /* Minimalist Monochrome Black & White */
+  --pk-bg: #09090B;
+  --pk-deep: #050506;
+  --pk-surface: #111114;
+  --pk-raised: #18181C;
+  --pk-line: #27272A;
+  --pk-text: #FAFAFA;
+  --pk-muted: #A1A1AA;
+  --pk-teal: #FAFAFA;
+  --pk-on-teal: #09090B;
+  --pk-gold: #D4D4D8;
+  --pk-gold-hi: #FFFFFF;
+  --pk-blue: #E4E4E7;
+  --pk-ok: #4ADE80;
+  --pk-warn: #FBBF24;
+  --pk-danger: #F87171;
 
   --background: oklch(1 0 0);
   --foreground: oklch(0.129 0.042 264.695);
@@ -225,37 +225,37 @@
 }
 
 .dark {
-  --background: #071A1F;
-  --foreground: #EAF4F3;
-  --card: #0D252B;
-  --card-foreground: #EAF4F3;
-  --popover: #12303A;
-  --popover-foreground: #EAF4F3;
-  --primary: #26BDB0;
-  --primary-foreground: #03201C;
-  --secondary: #12303A;
-  --secondary-foreground: #EAF4F3;
-  --muted: #12303A;
-  --muted-foreground: #8FB0B0;
-  --accent: #12303A;
-  --accent-foreground: #EAF4F3;
-  --destructive: #F2716B;
-  --border: #1C3B43;
-  --input: #1C3B43;
-  --ring: #26BDB0;
-  --chart-1: #26BDB0;
-  --chart-2: #D8B45A;
-  --chart-3: #4FB3D9;
-  --chart-4: #EE8A6B;
-  --chart-5: #B49CF0;
-  --sidebar: #04121A;
-  --sidebar-foreground: #EAF4F3;
-  --sidebar-primary: #26BDB0;
-  --sidebar-primary-foreground: #03201C;
-  --sidebar-accent: #12303A;
-  --sidebar-accent-foreground: #EAF4F3;
-  --sidebar-border: #1C3B43;
-  --sidebar-ring: #26BDB0;
+  --background: #09090B;
+  --foreground: #FAFAFA;
+  --card: #111114;
+  --card-foreground: #FAFAFA;
+  --popover: #18181C;
+  --popover-foreground: #FAFAFA;
+  --primary: #FAFAFA;
+  --primary-foreground: #09090B;
+  --secondary: #18181C;
+  --secondary-foreground: #FAFAFA;
+  --muted: #18181C;
+  --muted-foreground: #A1A1AA;
+  --accent: #18181C;
+  --accent-foreground: #FAFAFA;
+  --destructive: #F87171;
+  --border: #27272A;
+  --input: #27272A;
+  --ring: #E4E4E7;
+  --chart-1: #FAFAFA;
+  --chart-2: #A1A1AA;
+  --chart-3: #D4D4D8;
+  --chart-4: #71717A;
+  --chart-5: #52525B;
+  --sidebar: #050506;
+  --sidebar-foreground: #FAFAFA;
+  --sidebar-primary: #FAFAFA;
+  --sidebar-primary-foreground: #09090B;
+  --sidebar-accent: #18181C;
+  --sidebar-accent-foreground: #FAFAFA;
+  --sidebar-border: #27272A;
+  --sidebar-ring: #E4E4E7;
 }
 
 @layer base {
@@ -353,14 +353,14 @@ html {
   color-scheme: dark;
 }
 
-/* Bodoni Moda is a display face: headings only, never body copy. */
+/* Bricolage Grotesque display face: geometric, energetic, modern creator studio. */
 .font-display {
-  font-family: var(--font-display), "Didot", "Bodoni 72", Georgia, serif;
+  font-family: var(--font-display), var(--font-sans), system-ui, sans-serif;
   font-optical-sizing: auto;
-  letter-spacing: -0.015em;
+  letter-spacing: -0.025em;
 }
 
 ::selection {
-  background: rgba(38, 189, 176, 0.35);
-  color: #EAF4F3;
+  background: rgba(255, 255, 255, 0.2);
+  color: #FAFAFA;
 }

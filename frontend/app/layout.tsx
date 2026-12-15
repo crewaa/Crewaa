@@ -1,20 +1,19 @@
 import type { Metadata } from "next";
-import { Bodoni_Moda, Geist_Mono, Instrument_Sans } from "next/font/google";
+import { Bricolage_Grotesque, Geist_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { GoogleOAuthProvider } from "@react-oauth/google"
 import { ToastProvider } from "@/components/ui/toast"
 
 
-// Royal Peacock type (V3): Instrument Sans for all text, Bodoni Moda for headlines.
-const instrumentSans = Instrument_Sans({
-  variable: "--font-instrument-sans",
+// Gen-Z Studio typography: Plus Jakarta Sans for crisp UI copy, Bricolage Grotesque for expressive display headlines.
+const plusJakartaSans = Plus_Jakarta_Sans({
+  variable: "--font-plus-jakarta",
   subsets: ["latin"],
 });
 
-const bodoniModa = Bodoni_Moda({
-  variable: "--font-bodoni-moda",
+const bricolageGrotesque = Bricolage_Grotesque({
+  variable: "--font-bricolage",
   subsets: ["latin"],
-  style: ["normal", "italic"],
 });
 
 const geistMono = Geist_Mono({
@@ -65,7 +64,7 @@ export default function RootLayout({
     // that inject attributes into <html>.
     <html lang="en" className="dark" suppressHydrationWarning>
       <body
-        className={`${instrumentSans.variable} ${bodoniModa.variable} ${geistMono.variable} antialiased`}
+        className={`${plusJakartaSans.variable} ${bricolageGrotesque.variable} ${geistMono.variable} font-sans antialiased`}
       >
          <GoogleOAuthProvider
           clientId={process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID!}
